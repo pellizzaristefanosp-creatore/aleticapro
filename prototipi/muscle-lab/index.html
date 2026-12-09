@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GASA Muscle Lab — prototipo</title>
+<style>
+:root {
+  --bg: #080D14; --bg2: #0E1621; --bg3: #152131; --line: #223146;
+  --blue: #00C8FF; --yellow: #FFD447; --red: #FF4655; --green: #3DDC97; --grey: #8A97A8; --text: #E6EDF5;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+  font: 14px/1.4 "Inter", "SF Pro Text", system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
+button, input { font: inherit; color: inherit; }
+.mono { font-variant-numeric: tabular-nums; }
+.app { display: grid; grid-template-rows: auto auto 1fr auto; height: 100dvh; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: calc(8px + env(safe-area-inset-top)) 16px 8px; border-bottom: 1px solid var(--line); }
+.brand { letter-spacing: .08em; font-size: 13px; }
+.brand b { color: var(--blue); }
+.brand small { display: block; font-size: 9.5px; color: var(--grey); letter-spacing: .14em; }
+.seg { display: flex; background: var(--bg3); border: 1px solid var(--line); border-radius: 9px; padding: 2px; }
+.seg button { background: none; border: 0; padding: 6px 11px; border-radius: 7px; cursor: pointer; color: var(--grey); white-space: nowrap; }
+.seg button.on { background: var(--bg); color: var(--text); box-shadow: inset 0 0 0 1px var(--line); }
+.btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 8px; background: var(--bg3);
+  border: 1px solid var(--line); cursor: pointer; white-space: nowrap; }
+.btn.primary { background: var(--blue); color: #001520; border-color: var(--blue); font-weight: 700; }
+
+/* grafici in alto */
+.charts { display: grid; grid-template-columns: 1fr 1fr 1.25fr; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+.chart { background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px 4px; min-width: 0; }
+.chart .h { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--grey); }
+.chart .h b { font-size: 15px; color: var(--text); }
+.chart canvas { width: 100%; height: 38px; display: block; }
+.bars { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 12px; font-size: 11px; color: #B4C0CE; }
+.bar { display: grid; grid-template-columns: 104px 1fr 30px; align-items: center; gap: 6px; cursor: pointer; }
+.bar i { height: 4px; background: var(--bg3); border-radius: 2px; overflow: hidden; display: block; }
+.bar i u { display: block; height: 100%; background: var(--red); text-decoration: none; }
+.bar.sel { color: var(--blue); }
+.bar.sel i u { background: var(--blue); }
+
+/* palco + pannello */
+.main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; min-height: 0; }
+.stage { position: relative; background: radial-gradient(70% 60% at 45% 40%, #0f1a29, #03060a); overflow: hidden; touch-action: none; }
+#cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: pointer; }
+.phase { position: absolute; left: 12px; top: 10px; display: flex; gap: 6px; pointer-events: none; }
+.tag { background: rgba(8,13,20,.85); border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; font-size: 11.5px; font-weight: 700; letter-spacing: .06em; }
+.tag.st { border-color: var(--yellow); color: var(--yellow); }
+.tag.sw { border-color: var(--blue); color: var(--blue); }
+.note { position: absolute; left: 12px; bottom: 8px; right: 12px; font-size: 12px; color: var(--grey); pointer-events: none; }
+.side { border-left: 1px solid var(--line); padding: 14px; overflow: auto; display: flex; flex-direction: column; gap: 12px; }
+.card { background: var(--bg2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.card h2 { margin: 0 0 2px; font-size: 17px; }
+.card .sub { color: var(--grey); font-size: 12px; margin-bottom: 8px; }
+.kv { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; font-size: 13px; }
+.kv span:nth-child(even) { text-align: right; font-weight: 700; }
+.pill { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 11.5px; font-weight: 700; }
+.pill.con { background: rgba(61,220,151,.15); color: var(--green); }
+.pill.ecc { background: rgba(255,212,71,.15); color: var(--yellow); }
+.pill.iso { background: rgba(138,151,168,.15); color: var(--grey); }
+.card p { margin: 8px 0 0; font-size: 13px; color: #C9D2DD; }
+.quiz h3 { margin: 0 0 8px; font-size: 14.5px; }
+.quiz .opt { display: block; width: 100%; text-align: left; margin: 6px 0; padding: 9px 11px; border-radius: 9px;
+  background: var(--bg3); border: 1px solid var(--line); cursor: pointer; }
+.quiz .opt.ok { border-color: var(--green); background: rgba(61,220,151,.12); }
+.quiz .opt.ko { border-color: var(--red); background: rgba(255,70,85,.1); }
+.quiz .res { margin-top: 8px; font-size: 13px; color: #C9D2DD; }
+.quiz .res b.ok { color: var(--green); }
+.quiz .res b.ko { color: var(--red); }
+.qhead { display: flex; justify-content: space-between; color: var(--grey); font-size: 11.5px; margin-bottom: 6px; letter-spacing: .06em; }
+
+/* barra in basso */
+.bottom { border-top: 1px solid var(--line); padding: 8px 16px calc(8px + env(safe-area-inset-bottom)); display: grid; gap: 8px; }
+.transport { display: flex; align-items: center; gap: 10px; }
+.play { width: 42px; height: 42px; border-radius: 50%; background: var(--blue); color: #001520; border: 0; cursor: pointer; font-size: 16px; font-weight: 900; flex: none; }
+#scrub { flex: 1; accent-color: var(--blue); }
+.chapters { display: flex; gap: 6px; overflow-x: auto; }
+.chap { flex: 1 0 auto; min-width: 118px; text-align: left; background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; cursor: pointer; }
+.chap small { display: block; color: var(--grey); font-size: 10.5px; }
+.chap.on { border-color: var(--blue); box-shadow: inset 0 0 0 1px var(--blue); }
+.chap.on small { color: var(--blue); }
+@media (max-width: 860px) {
+  .main { grid-template-columns: 1fr; grid-template-rows: minmax(320px, 1fr) auto; }
+  .side { border-left: 0; border-top: 1px solid var(--line); max-height: 42vh; }
+  .charts { grid-template-columns: 1fr 1fr; }
+  .charts .chart:last-child { grid-column: 1 / -1; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand"><b>GASA</b> · MUSCLE LAB<small>PROTOTIPO · SPRINT · ARTO INFERIORE</small></div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <div class="seg" id="src">
+        <button data-src="demo" class="on">Sprint dimostrativo</button>
+        <button data-src="csv">Dal tuo video (CSV)</button>
+      </div>
+      <input type="file" id="file" accept=".csv,text/csv" hidden>
+    </div>
+  </header>
+
+  <section class="charts">
+    <div class="chart"><div class="h"><span>Ginocchio · flessione</span><b class="mono" id="vKnee">–</b></div><canvas id="chKnee"></canvas></div>
+    <div class="chart"><div class="h"><span id="lMus">Attivazione</span><b class="mono" id="vMus">–</b></div><canvas id="chMus"></canvas></div>
+    <div class="chart"><div class="bars" id="bars"></div></div>
+  </section>
+
+  <section class="main">
+    <div class="stage" id="stage">
+      <canvas id="cv"></canvas>
+      <div class="phase"><span class="tag" id="tPhase">APPOGGIO</span><span class="tag" id="tSrc">DEMO</span></div>
+      <div class="note">Angoli e lunghezze dei muscoli: calcolati dal movimento. Attivazione %: stima didattica da andamenti EMG tipici dello sprint, non misurata. Tocca un muscolo per selezionarlo.</div>
+    </div>
+    <aside class="side">
+      <div class="card" id="musCard"></div>
+      <div class="card quiz" id="quiz"></div>
+    </aside>
+  </section>
+
+  <footer class="bottom">
+    <div class="transport">
+      <button class="play" id="play" aria-label="Riproduci">❚❚</button>
+      <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Posizione">
+      <div class="seg" id="speed">
+        <button data-s="0.1">0,1×</button><button data-s="0.25" class="on">0,25×</button><button data-s="0.5">0,5×</button><button data-s="1">1×</button>
+      </div>
+    </div>
+    <nav class="chapters" id="chapters"></nav>
+  </footer>
+</div>
+
+<script>
+'use strict';
+// ───────────────────────── utilità
+const $ = (id) => document.getElementById(id);
+const rad = (d) => (d * Math.PI) / 180;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const dirv = (aDeg) => ({ x: Math.sin(rad(aDeg)), y: Math.cos(rad(aDeg)) }); // angolo da "giù", + verso avanti (destra)
+const add = (a, b) => ({ x: a.x + b.x, y: a.y + b.y });
+const mul = (a, k) => ({ x: a.x * k, y: a.y * k });
+const sub = (a, b) => ({ x: a.x - b.x, y: a.y - b.y });
+const len = (a) => Math.hypot(a.x, a.y);
+const wrap01 = (p) => ((p % 1) + 1) % 1;
+
+// interpolazione periodica (Catmull-Rom) di keyframe [fase, valore]
+function periodic(keys) {
+  return (p) => {
+    p = wrap01(p);
+    const n = keys.length;
+    let i = 0;
+    while (i < n - 1 && keys[i + 1][0] <= p) i++;
+    const k = (j) => { const m = ((j % n) + n) % n; const off = Math.floor(j / n); return [keys[m][0] + off, keys[m][1]]; };
+    const p0 = k(i - 1), p1 = k(i), p2 = k(i + 1), p3 = k(i + 2);
+    const t = (p - p1[0]) / (p2[0] - p1[0] || 1);
+    const t2 = t * t, t3 = t2 * t;
+    return 0.5 * (2 * p1[1] + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3);
+  };
+}
+
+// ───────────────────────── ciclo di sprint dimostrativo (velocità massima, dal contatto a terra)
+// angoli secondo le convenzioni di GASA Sprint Lab: coscia vs verticale (+ avanti), ginocchio flessione, caviglia (+ dorsi / − plantare)
+const STANCE_END = 0.22;
+const DEMO = {
+  thigh: periodic([[0, 22], [0.11, 4], [0.22, -24], [0.35, -6], [0.55, 40], [0.7, 58], [0.85, 46], [0.95, 28]]),
+  knee: periodic([[0, 24], [0.08, 42], [0.22, 20], [0.45, 122], [0.6, 102], [0.8, 38], [0.92, 14]]),
+  ankle: periodic([[0, -2], [0.08, 17], [0.22, -28], [0.35, -10], [0.55, 8], [0.8, 4], [0.94, 0]]),
+  trunk: (p) => 8 + 2 * Math.sin(2 * Math.PI * (p * 2 + 0.1)),
+};
+
+// ───────────────────────── muscoli
+// attivazione: somma di gaussiane circolari sulla fase del ciclo (stima didattica)
+const g = (p, mu, w) => { const d = Math.min(Math.abs(p - mu), 1 - Math.abs(p - mu)); return Math.exp(-(d * d) / (2 * w * w)); };
+const MUSCLES = [
+  { id: 'sol', name: 'Soleo', group: 'Polpaccio', depth: 0, func: 'Flette la caviglia verso il basso (plantarflessione). Lavora solo sulla caviglia.',
+    act: (p) => 1.0 * g(p, 0.09, 0.055) + 0.3 * g(p, 0.985, 0.03),
+    path: (J) => [J.tib(0.28, -0.05), J.tib(0.6, -0.085), J.tib(0.9, -0.06), J.heelIns], belly: [0.08, 0.72], w: 0.085 },
+  { id: 'vas', name: 'Vasti', group: 'Quadricipite', depth: 0, func: 'Estendono il ginocchio. Al contatto frenano la flessione e assorbono l’impatto.',
+    act: (p) => 0.9 * g(p, 0.035, 0.05) + 0.45 * g(p, 0.97, 0.03),
+    path: (J) => [J.fem(0.22, 0.06), J.fem(0.55, 0.11), J.fem(0.85, 0.1), J.patella, J.tibTub], belly: [0.05, 0.62], w: 0.11 },
+  { id: 'ilp', name: 'Ileopsoas', group: 'Flessori dell’anca', depth: 0, func: 'Flette l’anca: porta avanti la coscia dopo lo stacco.',
+    act: (p) => 0.85 * g(p, 0.31, 0.065) + 0.2 * g(p, 0.2, 0.03),
+    path: (J) => [J.pel(-0.06, 0.95), J.pel(0.02, 0.55), J.pel(0.2, 0.16), J.fem(0.12, 0.0)], belly: [0.1, 0.7], w: 0.085 },
+  { id: 'gas', name: 'Gastrocnemio', group: 'Polpaccio', depth: 1, func: 'Plantarflette la caviglia e aiuta a flettere il ginocchio. Lavora su due articolazioni.',
+    act: (p) => 0.85 * g(p, 0.08, 0.055) + 0.35 * g(p, 0.975, 0.03),
+    path: (J) => [J.fem(0.94, -0.07), J.tib(0.2, -0.13), J.tib(0.5, -0.11), J.tib(0.85, -0.05), J.heelIns], belly: [0.04, 0.55], w: 0.1 },
+  { id: 'ham', name: 'Ischiocrurali', group: 'Coscia posteriore', depth: 1, func: 'Estendono l’anca e flettono il ginocchio. A fine volo frenano la gamba che si distende.',
+    act: (p) => 1.0 * g(p, 0.83, 0.05) + 0.6 * g(p, 0.95, 0.04) + 0.45 * g(p, 0.03, 0.04),
+    path: (J) => [J.pel(-0.13, -0.13), J.fem(0.35, -0.13), J.fem(0.75, -0.11), J.tib(0.09, -0.07)], belly: [0.1, 0.8], w: 0.1 },
+  { id: 'ref', name: 'Retto femorale', group: 'Quadricipite', depth: 1, func: 'Flette l’anca ed estende il ginocchio. Lavora su due articolazioni.',
+    act: (p) => 0.55 * g(p, 0.3, 0.06) + 0.35 * g(p, 0.05, 0.045),
+    path: (J) => [J.pel(0.17, 0.19), J.fem(0.3, 0.15), J.fem(0.7, 0.14), J.patella, J.tibTub], belly: [0.1, 0.72], w: 0.08 },
+  { id: 'glu', name: 'Gluteo grande', group: 'Anca', depth: 1, func: 'Estende l’anca con forza: spinge il corpo avanti da fine volo a metà appoggio.',
+    act: (p) => 0.85 * g(p, 0.955, 0.055) + 0.6 * g(p, 0.06, 0.05),
+    path: (J) => [J.pel(-0.33, 0.42), J.pel(-0.36, 0.12), J.pel(-0.2, -0.08), J.fem(0.26, -0.08)], belly: [0.05, 0.85], w: 0.15 },
+  { id: 'tib', name: 'Tibiale anteriore', group: 'Gamba anteriore', depth: 1, func: 'Solleva la punta del piede (dorsiflessione): evita che il piede strisci nel volo.',
+    act: (p) => 0.5 * g(p, 0.36, 0.09) + 0.6 * g(p, 0.94, 0.05),
+    path: (J) => [J.tib(0.18, 0.07), J.tib(0.55, 0.075), J.tib(0.95, 0.05), J.footDorsal], belly: [0.05, 0.6], w: 0.065 },
+];
+const BY_ID = Object.fromEntries(MUSCLES.map((m) => [m.id, m]));
+
+// ───────────────────────── stato
+const S = {
+  src: 'demo', t: 0, playing: true, speed: 0.25, cycleSec: 0.48,
+  sel: 'vas', chapter: 0, cam: { x: 0, y: 0, z: 1 }, camT: { x: 0, y: 0, z: 1 },
+  csv: null, // { side, frames: [{t, thigh, knee, ankle, trunk, phase}] }
+  quizState: null,
+};
+
+// ───────────────────────── capitoli
+const CHAPTERS = [
+  { title: 'Ciclo completo', range: [0, 1], focus: 'vas', zoom: { x: 0.12, y: 0.62, z: 1 } },
+  { title: 'Contatto a terra', range: [0.95, 0.17], focus: 'vas', zoom: { x: 0.3, y: 1.0, z: 1.45 }, quiz: 0 },
+  { title: 'Spinta e stacco', range: [0.06, 0.27], focus: 'sol', zoom: { x: 0.05, y: 1.35, z: 1.5 }, quiz: 1 },
+  { title: 'Recupero della gamba', range: [0.2, 0.62], focus: 'ilp', zoom: { x: 0.15, y: 0.45, z: 1.3 }, quiz: 2 },
+  { title: 'Fine del volo', range: [0.72, 1.0], focus: 'ham', zoom: { x: 0.35, y: 0.8, z: 1.2 }, quiz: 3 },
+  { title: 'Leva della caviglia', range: [0.11, 0.11], focus: 'sol', zoom: { x: 0.1, y: 1.62, z: 1.85 }, quiz: 4, lever: true },
+];
+
+// ───────────────────────── posa
+function sample(t) {
+  if (S.src === 'csv' && S.csv) {
+    const F = S.csv.frames, T = S.csv.dur;
+    const tt = wrap01(t / T) * T;
+    let i = 0; while (i < F.length - 2 && F[i + 1].t <= tt) i++;
+    const a = F[i], b = F[i + 1] || a, k = clamp((tt - a.t) / ((b.t - a.t) || 1), 0, 1);
+    const ph = a.phase + ((((b.phase - a.phase) % 1) + 1.5) % 1 - 0.5) * k;
+    return { thigh: lerp(a.thigh, b.thigh, k), knee: lerp(a.knee, b.knee, k), ankle: lerp(a.ankle, b.ankle, k), trunk: lerp(a.trunk, b.trunk, k), phase: wrap01(ph) };
+  }
+  const p = wrap01(t / S.cycleSec);
+  return { thigh: DEMO.thigh(p), knee: DEMO.knee(p), ankle: DEMO.ankle(p), trunk: DEMO.trunk(p), phase: p };
+}
+
+const L1 = 1, L2 = 1.0, LF = 0.62; // coscia, gamba, piede (unità = lunghezza della coscia)
+function skeleton(q) {
+  const hip = { x: 0, y: 0 };
+  const aT = q.thigh, aS = q.thigh - q.knee, aF = aS + 90 + q.ankle;
+  const knee = add(hip, mul(dirv(aT), L1));
+  const ankle = add(knee, mul(dirv(aS), L2));
+  const fF = dirv(aF), fU = dirv(aF - 90); // asse del piede e la sua normale verso l'alto (dorso)
+  const heel = add(add(ankle, mul(fF, -0.24 * LF)), mul(fU, -0.16));
+  const mtp = add(add(ankle, mul(fF, 0.68 * LF)), mul(fU, -0.17));
+  const toe = add(mtp, mul(fF, 0.2 * LF));
+  // terne locali
+  const pU = dirv(180 - q.trunk), pF = dirv(90 - q.trunk);
+  const pel = (f, u) => add(hip, add(mul(pF, f), mul(pU, u)));
+  const tA = dirv(aT), tN = dirv(aT + 90);
+  const fem = (s, n) => add(hip, add(mul(tA, s * L1), mul(tN, n)));
+  const sA = dirv(aS), sN = dirv(aS + 90);
+  const tib = (s, n) => add(knee, add(mul(sA, s * L2), mul(sN, n)));
+  return {
+    q, hip, knee, ankle, heel, mtp, toe, aT, aS, aF, fF, fU, pel, fem, tib,
+    patella: fem(1.0, 0.12 + 0.0006 * q.knee),
+    tibTub: tib(0.11, 0.075),
+    heelIns: add(heel, add(mul(fF, -0.03), mul(fU, 0.06))),
+    footDorsal: add(add(ankle, mul(fF, 0.3 * LF)), mul(fU, 0.02)),
+  };
+}
+
+// lunghezza di riferimento (posizione eretta) per ciascun muscolo
+const smoothPath = (pts, n = 34) => {
+  const out = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+    const steps = Math.ceil(n / (pts.length - 1));
+    for (let s = 0; s < steps; s++) {
+      const t = s / steps, t2 = t * t, t3 = t2 * t;
+      const f = (a, b, c, d) => 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
+      out.push({ x: f(p0.x, p1.x, p2.x, p3.x), y: f(p0.y, p1.y, p2.y, p3.y) });
+    }
+  }
+  out.push(pts[pts.length - 1]);
+  return out;
+};
+const pathLen = (pts) => pts.reduce((s, p, i) => (i ? s + len(sub(p, pts[i - 1])) : 0), 0);
+const REST = (() => { const J = skeleton({ thigh: 0, knee: 0, ankle: 0, trunk: 0 }); return Object.fromEntries(MUSCLES.map((m) => [m.id, pathLen(smoothPath(m.path(J)))])); })();
+
+// stato di tutti i muscoli a un istante (lunghezza, velocità di accorciamento, attivazione)
+function muscleState(t) {
+  const q = sample(t), J = skeleton(q);
+  const dt = 0.004;
+  const J2 = skeleton(sample(t + dt * (S.src === 'csv' ? 1 : S.cycleSec / 0.48)));
+  const out = {};
+  for (const m of MUSCLES) {
+    const pts = smoothPath(m.path(J));
+    const L = pathLen(pts), L2v = pathLen(smoothPath(m.path(J2)));
+    const vel = (L2v - L) / REST[m.id] / dt; // lunghezze di riposo al secondo
+    const a = clamp(m.act(q.phase), 0, 1);
+    let type = 'iso';
+    if (a > 0.15) type = vel < -0.15 ? 'con' : vel > 0.15 ? 'ecc' : 'iso';
+    out[m.id] = { pts, len: L / REST[m.id], vel, act: a, type };
+  }
+  return { q, J, M: out };
+}
+
+// ───────────────────────── disegno
+const cv = $('cv'), ctx = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1, SC = 1, ORIGIN = { x: 0, y: 0 };
+function resize() {
+  const r = $('stage').getBoundingClientRect();
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  W = r.width; H = r.height;
+  cv.width = W * DPR; cv.height = H * DPR;
+}
+window.addEventListener('resize', () => { resize(); sizeCharts(); });
+
+function toScreen(p) {
+  const z = S.cam.z;
+  return { x: ORIGIN.x + (p.x - S.cam.x) * SC * z, y: ORIGIN.y + (p.y - S.cam.y) * SC * z };
+}
+function drawBone(a, b, w, col = '#E8E1D1') {
+  const A = toScreen(a), B = toScreen(b);
+  ctx.strokeStyle = col; ctx.lineCap = 'round'; ctx.lineWidth = w;
+  ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y); ctx.stroke();
+}
+function dot(p, r, col) { const P = toScreen(p); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(P.x, P.y, r, 0, 7); ctx.fill(); }
+function poly(pts, fill, stroke) {
+  ctx.beginPath(); pts.forEach((p, i) => { const P = toScreen(p); i ? ctx.lineTo(P.x, P.y) : ctx.moveTo(P.x, P.y); }); ctx.closePath();
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1.2; ctx.stroke(); }
+}
+
+function drawSkeleton(J) {
+  const k = SC * S.cam.z;
+  // pelvi
+  const P = J.pel;
+  poly([P(-0.36, 0.38), P(-0.22, 0.6), P(0.02, 0.66), P(0.2, 0.5), P(0.25, 0.33), P(0.19, 0.2), P(0.11, 0.1), P(0.18, -0.06), P(0.06, -0.14),
+    P(-0.06, -0.08), P(-0.15, -0.17), P(-0.2, -0.06), P(-0.22, 0.1), P(-0.34, 0.2)], 'rgba(232,225,209,.92)', 'rgba(255,255,255,.35)');
+  poly([P(-0.08, 0.02), P(0.04, 0.05), P(0.05, -0.06), P(-0.05, -0.07)], 'rgba(40,50,64,.75)'); // foro otturato
+  // colonna lombare (accenno)
+  for (let i = 0; i < 3; i++) { const c = P(-0.17, 0.78 + i * 0.17); const Pc = toScreen(c); ctx.fillStyle = 'rgba(232,225,209,.55)'; ctx.beginPath(); ctx.ellipse(Pc.x, Pc.y, 0.09 * k, 0.065 * k, -rad(J.q.trunk), 0, 7); ctx.fill(); }
+  // femore
+  drawBone(J.fem(0.06, -0.08), J.fem(0.9, 0), 0.075 * k);
+  dot(J.hip, 0.075 * k, '#E8E1D1');
+  dot(J.fem(0.05, -0.12), 0.05 * k, '#E8E1D1'); // grande trocantere
+  dot(J.fem(0.95, -0.02), 0.075 * k, '#E8E1D1'); // condili
+  // tibia e perone
+  drawBone(J.tib(0.12, -0.075), J.tib(0.95, -0.04), 0.022 * k, '#CFC7B5');
+  drawBone(J.tib(0.03, 0), J.tib(0.97, 0.005), 0.06 * k);
+  dot(J.tib(0.04, 0), 0.07 * k, '#E8E1D1');
+  dot(J.ankle, 0.045 * k, '#E8E1D1');
+  // piede
+  const fF = J.fF, fU = J.fU;
+  const fp = (f, u) => add(J.ankle, add(mul(fF, f * LF), mul(fU, u)));
+  poly([J.heel, add(J.heel, mul(fU, 0.1)), fp(-0.05, 0.03), fp(0.3, 0.0), fp(0.68, -0.13), J.toe, add(J.toe, mul(fU, -0.04)), fp(0.66, -0.2), fp(0.2, -0.17), add(J.heel, mul(fU, -0.03))],
+    'rgba(232,225,209,.92)', 'rgba(255,255,255,.35)');
+  // rotula
+  const pt = toScreen(J.patella); ctx.fillStyle = '#F2ECDF'; ctx.beginPath(); ctx.ellipse(pt.x, pt.y, 0.035 * k, 0.06 * k, -rad(J.aT), 0, 7); ctx.fill();
+}
+
+function musclePolygon(pts, w0, belly) {
+  const n = pts.length, L = [], R = [];
+  for (let i = 0; i < n; i++) {
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
+    const d = sub(b, a), l = len(d) || 1, nrm = { x: -d.y / l, y: d.x / l };
+    const t = i / (n - 1);
+    const u = clamp((t - belly[0]) / (belly[1] - belly[0]), 0, 1);
+    const prof = t < belly[0] || t > belly[1] ? 0 : Math.sin(Math.PI * u) ** 0.7;
+    const w = 0.012 + (w0 - 0.012) * prof;
+    L.push(add(pts[i], mul(nrm, w))); R.push(add(pts[i], mul(nrm, -w)));
+  }
+  return L.concat(R.reverse());
+}
+
+function drawMuscle(m, st, selected) {
+  // gonfiore: un muscolo che si accorcia si ispessisce (volume circa costante)
+  const w = m.w * clamp(1 / Math.sqrt(st.len), 0.8, 1.3);
+  const polyPts = musclePolygon(st.pts, w, m.belly);
+  const a = st.act;
+  const r = Math.round(lerp(92, 255, a)), gg = Math.round(lerp(26, 70, a)), b = Math.round(lerp(36, 85, a));
+  ctx.save();
+  if (a > 0.25) { ctx.shadowColor = `rgba(255,70,85,${0.7 * a})`; ctx.shadowBlur = 22 * a; }
+  poly(polyPts, `rgb(${r},${gg},${b})`);
+  ctx.restore();
+  // fibre
+  ctx.save();
+  ctx.beginPath(); polyPts.forEach((p, i) => { const P = toScreen(p); i ? ctx.lineTo(P.x, P.y) : ctx.moveTo(P.x, P.y); }); ctx.closePath(); ctx.clip();
+  ctx.strokeStyle = `rgba(255,190,190,${0.12 + 0.2 * a})`; ctx.lineWidth = 1;
+  for (const off of [-0.6, -0.2, 0.2, 0.6]) {
+    ctx.beginPath();
+    st.pts.forEach((p, i) => {
+      const n = st.pts.length, a2 = st.pts[Math.max(0, i - 1)], b2 = st.pts[Math.min(n - 1, i + 1)];
+      const d = sub(b2, a2), l = len(d) || 1; const q = add(p, mul({ x: -d.y / l, y: d.x / l }, off * w));
+      const P = toScreen(q); i ? ctx.lineTo(P.x, P.y) : ctx.moveTo(P.x, P.y);
+    });
+    ctx.stroke();
+  }
+  ctx.restore();
+  // tendini alle estremità
+  const tend = (from, to) => { ctx.strokeStyle = '#DCD3C2'; ctx.lineWidth = Math.max(1.5, 0.018 * SC * S.cam.z); ctx.beginPath();
+    for (let i = from; i <= to; i++) { const P = toScreen(st.pts[i]); i === from ? ctx.moveTo(P.x, P.y) : ctx.lineTo(P.x, P.y); } ctx.stroke(); };
+  const n = st.pts.length;
+  tend(0, Math.max(0, Math.floor(m.belly[0] * (n - 1)))); tend(Math.ceil(m.belly[1] * (n - 1)), n - 1);
+  if (selected) { ctx.save(); ctx.setLineDash([5, 4]); poly(polyPts, null, '#00C8FF'); ctx.restore(); }
+}
+
+function label(anchor, text, value, side, slot, col = '#E6EDF5') {
+  const A = toScreen(anchor);
+  const x = side < 0 ? 18 : W - 18, y = 64 + slot * 46;
+  ctx.strokeStyle = 'rgba(230,237,245,.45)'; ctx.lineWidth = 1;
+  const xm = side < 0 ? x + 150 : x - 150;
+  ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(xm, y + 8); ctx.lineTo(side < 0 ? x : x, y + 8); ctx.stroke();
+  ctx.fillStyle = '#00C8FF'; ctx.beginPath(); ctx.arc(A.x, A.y, 3.2, 0, 7); ctx.fill();
+  ctx.textAlign = side < 0 ? 'left' : 'right';
+  ctx.fillStyle = col; ctx.font = '600 12.5px Inter, system-ui, sans-serif'; ctx.fillText(text, x, y + 3);
+  ctx.fillStyle = '#FFD447'; ctx.font = '700 15px Inter, system-ui, sans-serif'; ctx.fillText(value, x, y + 22);
+}
+
+function arrow(from, to, col, w = 3) {
+  const A = toScreen(from), B = toScreen(to);
+  ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = w;
+  ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y); ctx.stroke();
+  const ang = Math.atan2(B.y - A.y, B.x - A.x), h = 11;
+  ctx.beginPath(); ctx.moveTo(B.x, B.y); ctx.lineTo(B.x - h * Math.cos(ang - 0.45), B.y - h * Math.sin(ang - 0.45)); ctx.lineTo(B.x - h * Math.cos(ang + 0.45), B.y - h * Math.sin(ang + 0.45)); ctx.fill();
+}
+
+// geometria della leva in appoggio (semplificazione statica): fulcro = caviglia
+function lever(J) {
+  const contact = add(J.mtp, mul(J.fU, -0.02));
+  const armF = Math.abs(contact.x - J.ankle.x), armA = Math.abs(J.heelIns.x - J.ankle.x);
+  return { contact, armF, armA, ratio: armF / (armA || 1) };
+}
+
+let GROUND_Y = null, scrollX = 0, lastFootX = null;
+function draw(MS) {
+  const { J, M } = MS;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  SC = Math.min(H / 3.15, W / 2.6);
+  ORIGIN = { x: W * 0.5, y: H * 0.47 };
+
+  // terreno: al livello del punto più basso del piede durante l'appoggio
+  const low = Math.max(J.heel.y, J.mtp.y + 0.02, J.toe.y);
+  const ref = skeleton(sample(S.src === 'csv' ? 0 : 0.08 * S.cycleSec));
+  if (GROUND_Y === null || S.src === 'csv') GROUND_Y = Math.max(ref.heel.y, ref.mtp.y + 0.02, ref.toe.y);
+  const stance = MS.q.phase < STANCE_END;
+  const lift = stance ? Math.max(0, low - GROUND_Y) : 0;
+  const gy = toScreen({ x: 0, y: GROUND_Y + lift }).y;
+  // scorrimento della pista (in appoggio la pista segue il piede)
+  if (stance && lastFootX !== null) scrollX += (J.mtp.x - lastFootX);
+  else if (!stance) scrollX += -0.035 * (S.playing ? S.speed * 4 : 0);
+  lastFootX = J.mtp.x;
+  ctx.fillStyle = 'rgba(0,200,255,.06)'; ctx.fillRect(0, gy, W, H - gy);
+  ctx.strokeStyle = 'rgba(0,200,255,.45)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
+  ctx.strokeStyle = 'rgba(0,200,255,.18)';
+  const step = 0.5 * SC * S.cam.z, off = ((scrollX * SC * S.cam.z) % step + step) % step;
+  for (let x = off - step; x < W + step; x += step) { ctx.beginPath(); ctx.moveTo(x, gy + 1); ctx.lineTo(x - 14, gy + 12); ctx.stroke(); }
+
+  // sagoma della pelle
+  ctx.save();
+  ctx.globalAlpha = 0.07; ctx.strokeStyle = '#fff'; ctx.lineWidth = 0.42 * SC * S.cam.z; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.beginPath(); [J.pel(-0.05, 0.25), J.knee, J.ankle].forEach((p, i) => { const P = toScreen(p); i ? ctx.lineTo(P.x, P.y) : ctx.moveTo(P.x, P.y); }); ctx.stroke();
+  ctx.restore();
+
+  drawSkeleton(J);
+  const order = [...MUSCLES].sort((a, b) => a.depth - b.depth || (a.id === S.sel) - (b.id === S.sel));
+  for (const m of order) drawMuscle(m, M[m.id], m.id === S.sel);
+
+  // etichette: articolazioni a sinistra, muscoli più attivi a destra
+  const q = MS.q;
+  label(J.hip, 'Anca', `${(q.thigh + q.trunk).toFixed(1)}°`, -1, 0);
+  label(J.knee, 'Ginocchio', `${q.knee.toFixed(1)}°`, -1, 1);
+  label(J.ankle, 'Caviglia', `${q.ankle > 0 ? '+' : ''}${q.ankle.toFixed(1)}°`, -1, 2);
+  const top = [...MUSCLES].sort((a, b) => M[b.id].act - M[a.id].act).slice(0, 3);
+  if (!top.includes(BY_ID[S.sel])) top[2] = BY_ID[S.sel];
+  top.forEach((m, i) => { const st = M[m.id]; const mid = st.pts[Math.floor(st.pts.length * (m.belly[0] + m.belly[1]) / 2)];
+    label(mid, m.name, `${Math.round(st.act * 100)}%`, 1, i, m.id === S.sel ? '#00C8FF' : '#E6EDF5'); });
+
+  // leva della caviglia
+  if (CHAPTERS[S.chapter].lever) {
+    const lv = lever(J);
+    const up = { x: 0, y: -1 }, kF = 0.15, kA = Math.min(0.48, kF * lv.ratio);
+    const tag = (txt, p, col) => { const P = toScreen(p); ctx.font = '600 12px Inter, system-ui, sans-serif'; const w = ctx.measureText(txt).width + 12;
+      ctx.fillStyle = 'rgba(8,13,20,.88)'; ctx.fillRect(P.x - w / 2, P.y - 16, w, 20); ctx.fillStyle = col; ctx.textAlign = 'center'; ctx.fillText(txt, P.x, P.y - 2); };
+    arrow(lv.contact, add(lv.contact, mul(up, kF)), '#FFD447', 3.5);
+    const a0 = add(J.heelIns, mul(up, 0.04));
+    arrow(a0, add(a0, mul(up, kA)), '#00C8FF', 3.5);
+    const A = toScreen(J.ankle);
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(A.x, A.y, 9, 0, 7); ctx.stroke();
+    tag('Caviglia (fulcro)', add(J.ankle, { x: -0.2, y: -0.02 }), '#fff');
+    tag('Forza dal terreno = 1', add(lv.contact, mul(up, kF + 0.06)), '#FFD447');
+    tag(`Tendine d’Achille ≈ ${lv.ratio.toFixed(1)}`, add(a0, mul(up, kA + 0.06)), '#00C8FF');
+    const yb = toScreen({ x: 0, y: GROUND_Y + lift }).y + 18;
+    const xa = toScreen(J.ankle).x, xc = toScreen(lv.contact).x, xh = toScreen(J.heelIns).x;
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#FFD447'; ctx.beginPath(); ctx.moveTo(xa, yb); ctx.lineTo(xc, yb); ctx.stroke();
+    ctx.strokeStyle = '#00C8FF'; ctx.beginPath(); ctx.moveTo(xa, yb + 26); ctx.lineTo(xh, yb + 26); ctx.stroke();
+    ctx.fillStyle = '#C9D2DD'; ctx.font = '12px Inter, system-ui, sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText('braccio della forza a terra', Math.max(xa, xc) + 8, yb + 4);
+    ctx.textAlign = 'right'; ctx.fillText('braccio del tendine', Math.min(xa, xh) - 8, yb + 30);
+  }
+}
+
+// ───────────────────────── grafici in alto
+function sizeCharts() {
+  for (const id of ['chKnee', 'chMus']) { const c = $(id); const r = c.getBoundingClientRect(); c.width = r.width * DPR; c.height = r.height * DPR; }
+}
+function seriesSpan() { return S.src === 'csv' && S.csv ? S.csv.dur : S.cycleSec; }
+function chart(id, fn, min, max, t, col) {
+  const c = $(id), x = c.getContext('2d'), w = c.width, h = c.height, span = seriesSpan();
+  x.clearRect(0, 0, w, h);
+  if (S.src === 'demo') { x.fillStyle = 'rgba(255,212,71,.08)'; x.fillRect(0, 0, w * STANCE_END, h); }
+  x.strokeStyle = col; x.lineWidth = 1.6 * DPR; x.beginPath();
+  for (let i = 0; i <= 120; i++) { const tt = (i / 120) * span; const v = fn(tt); const X = (i / 120) * w, Y = h - ((v - min) / (max - min)) * (h - 4 * DPR) - 2 * DPR; i ? x.lineTo(X, Y) : x.moveTo(X, Y); }
+  x.stroke();
+  const X = (wrap01(t / span)) * w; const v = fn(t); const Y = h - ((v - min) / (max - min)) * (h - 4 * DPR) - 2 * DPR;
+  x.strokeStyle = 'rgba(255,255,255,.35)'; x.lineWidth = 1 * DPR; x.beginPath(); x.moveTo(X, 0); x.lineTo(X, h); x.stroke();
+  x.fillStyle = '#fff'; x.beginPath(); x.arc(X, Y, 3.2 * DPR, 0, 7); x.fill();
+}
+
+function renderBars(M) {
+  const el = $('bars');
+  if (!el.children.length) {
+    el.innerHTML = MUSCLES.map((m) => `<div class="bar" data-id="${m.id}"><span>${m.name}</span><i><u></u></i><span class="mono">0%</span></div>`).join('');
+    el.addEventListener('click', (e) => { const b = e.target.closest('.bar'); if (b) select(b.dataset.id); });
+  }
+  for (const b of el.children) {
+    const st = M[b.dataset.id];
+    b.classList.toggle('sel', b.dataset.id === S.sel);
+    b.querySelector('u').style.width = `${Math.round(st.act * 100)}%`;
+    b.lastChild.textContent = `${Math.round(st.act * 100)}%`;
+  }
+}
+
+// ───────────────────────── pannello muscolo
+const TYPE_TXT = { con: ['Concentrica', 'si accorcia mentre lavora: produce movimento'], ecc: ['Eccentrica', 'si allunga mentre lavora: frena il movimento'], iso: ['Quasi ferma', 'lunghezza quasi costante, o muscolo poco attivo'] };
+function phaseName(p) {
+  if (p < 0.05) return 'contatto a terra';
+  if (p < 0.12) return 'metà appoggio';
+  if (p < STANCE_END) return 'spinta';
+  if (p < 0.5) return 'recupero (inizio volo)';
+  if (p < 0.8) return 'avanzamento della coscia';
+  return 'fine del volo, prima del contatto';
+}
+function renderCard(MS) {
+  const m = BY_ID[S.sel], st = MS.M[S.sel], [tn, td] = TYPE_TXT[st.type];
+  $('musCard').innerHTML = `
+    <h2>${m.name}</h2><div class="sub">${m.group}</div>
+    <div class="kv">
+      <span>Attivazione (stima)</span><span class="mono">${Math.round(st.act * 100)}%</span>
+      <span>Lunghezza vs in piedi</span><span class="mono">${Math.round(st.len * 100)}%</span>
+      <span>Contrazione</span><span><span class="pill ${st.type}">${tn}</span></span>
+      <span>Fase</span><span>${phaseName(MS.q.phase)}</span>
+    </div>
+    <p>${m.func}</p>
+    <p style="color:var(--grey);font-size:12px">${td}.</p>`;
+}
+
+// ───────────────────────── quiz (spiegazioni con i numeri della simulazione)
+const QUIZ = [
+  { q: 'Al contatto il ginocchio continua a piegarsi. Quale muscolo frena questa flessione?', freeze: 0.035,
+    opts: [['vas', 'I vasti (quadricipite)'], ['tib', 'Il tibiale anteriore'], ['ilp', 'L’ileopsoas']], ok: 'vas',
+    why: (MS) => `I vasti sono al ${pc(MS, 'vas')} mentre il ginocchio è a ${MS.q.knee.toFixed(0)}° e si sta ancora piegando: lavorano in contrazione ${tipo(MS, 'vas')} e assorbono l’impatto.` },
+  { q: 'Nella spinta, chi solleva il tallone?', freeze: 0.15,
+    opts: [['sol', 'Il polpaccio (soleo e gastrocnemio), tirando il tendine d’Achille'], ['ham', 'Gli ischiocrurali'], ['ref', 'Il retto femorale']], ok: 'sol',
+    why: (MS) => `Il soleo è al ${pc(MS, 'sol')} e il gastrocnemio al ${pc(MS, 'gas')}. La caviglia è a ${MS.q.ankle.toFixed(0)}° e sta andando in plantarflessione.` },
+  { q: 'Dopo lo stacco, quale muscolo porta avanti la coscia?', freeze: 0.31,
+    opts: [['glu', 'Il gluteo grande'], ['ilp', 'L’ileopsoas'], ['gas', 'Il gastrocnemio']], ok: 'ilp',
+    why: (MS) => `L’ileopsoas è al ${pc(MS, 'ilp')} e si accorcia (contrazione ${tipo(MS, 'ilp')}). L’anca passa da estesa a flessa: ora è a ${(MS.q.thigh + MS.q.trunk).toFixed(0)}°.` },
+  { q: 'A fine volo la gamba si distende in avanti. Quale muscolo lavora di più, allungandosi, per frenarla?', freeze: 0.81,
+    opts: [['ref', 'Il retto femorale'], ['ham', 'Gli ischiocrurali'], ['tib', 'Il tibiale anteriore']], ok: 'ham',
+    why: (MS) => `Gli ischiocrurali sono al ${pc(MS, 'ham')} e sono lunghi il ${Math.round(MS.M.ham.len * 100)}% rispetto a quando si sta in piedi: lavorano in contrazione ${tipo(MS, 'ham')} e frenano il ginocchio che si estende (ora a ${MS.q.knee.toFixed(0)}°).` },
+  { q: 'Perché il tendine d’Achille deve tirare molto più della forza che arriva dal terreno?', freeze: 0.11,
+    opts: [['a', 'Perché il suo braccio di leva sulla caviglia è più corto di quello della forza a terra'], ['b', 'Perché il tendine è elastico'], ['c', 'Perché il piede è piatto']], ok: 'a',
+    why: (MS) => { const lv = lever(MS.J); return `In questa posa il braccio della forza a terra è circa ${lv.ratio.toFixed(1)} volte quello del tendine, quindi il tendine tira circa ${lv.ratio.toFixed(1)} volte la forza a terra. È una semplificazione statica, non una misura.`; } },
+];
+const pc = (MS, id) => `${Math.round(MS.M[id].act * 100)}%`;
+const tipo = (MS, id) => ({ con: 'concentrica', ecc: 'eccentrica', iso: 'quasi isometrica' })[MS.M[id].type];
+
+function renderQuiz() {
+  const el = $('quiz'), ch = CHAPTERS[S.chapter];
+  if (ch.quiz === undefined) {
+    el.innerHTML = `<div class="qhead"><span>DOMANDE</span><span>${QUIZ.length} capitoli con quiz</span></div>
+      <h3>Scegli un capitolo qui sotto per una domanda sul movimento.</h3>
+      <p style="color:var(--grey);font-size:12.5px;margin:0">Ogni risposta è spiegata con i numeri della simulazione in quel momento.</p>`;
+    return;
+  }
+  const Q = QUIZ[ch.quiz], qs = S.quizState;
+  el.innerHTML = `<div class="qhead"><span>DOMANDA</span><span>${ch.quiz + 1}/${QUIZ.length}</span></div><h3>${Q.q}</h3>` +
+    Q.opts.map(([id, t]) => `<button class="opt ${qs && qs.ans ? (id === Q.ok ? 'ok' : id === qs.ans ? 'ko' : '') : ''}" data-a="${id}">${t}</button>`).join('') +
+    (qs && qs.ans ? `<div class="res"><b class="${qs.ans === Q.ok ? 'ok' : 'ko'}">${qs.ans === Q.ok ? 'Giusto!' : 'Non proprio.'}</b> ${qs.text}</div>
+      <div style="margin-top:10px"><button class="btn primary" id="next">Continua</button></div>` : '');
+  el.querySelectorAll('.opt').forEach((b) => b.onclick = () => {
+    if (S.quizState?.ans) return;
+    S.t = Q.freeze * S.cycleSec; S.playing = false; syncPlay();
+    if (BY_ID[Q.ok]) select(Q.ok, true);
+    const MS = muscleState(S.t);
+    S.quizState = { ans: b.dataset.a, text: Q.why(MS) };
+    renderQuiz();
+  });
+  const nx = $('next'); if (nx) nx.onclick = () => setChapter((S.chapter + 1) % CHAPTERS.length);
+}
+
+// ───────────────────────── interazione
+function select(id, keep) { S.sel = id; if (!keep) S.quizState = S.quizState; }
+function setChapter(i) {
+  S.chapter = i; const ch = CHAPTERS[i];
+  S.camT = { ...ch.zoom }; S.sel = ch.focus; S.quizState = null;
+  if (S.src === 'demo') { S.t = ch.range[0] * S.cycleSec; S.playing = ch.range[0] !== ch.range[1]; syncPlay(); }
+  document.querySelectorAll('.chap').forEach((c, k) => c.classList.toggle('on', k === i));
+  renderQuiz();
+}
+$('chapters').innerHTML = CHAPTERS.map((c, i) => `<button class="chap${i ? '' : ' on'}" data-i="${i}"><small>${String(i + 1).padStart(2, '0')}</small>${c.title}</button>`).join('');
+$('chapters').addEventListener('click', (e) => { const b = e.target.closest('.chap'); if (b) setChapter(+b.dataset.i); });
+
+function syncPlay() { $('play').textContent = S.playing ? '❚❚' : '▶'; $('play').setAttribute('aria-label', S.playing ? 'Pausa' : 'Riproduci'); }
+$('play').onclick = () => { S.playing = !S.playing; syncPlay(); };
+$('speed').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; S.speed = +b.dataset.s;
+  $('speed').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); });
+$('scrub').addEventListener('input', (e) => { S.playing = false; syncPlay(); S.t = (+e.target.value / 1000) * seriesSpan(); });
+
+cv.addEventListener('pointerdown', (e) => {
+  const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  const MS = muscleState(S.t); let best = null, bd = 26;
+  for (const m of MUSCLES) for (const p of MS.M[m.id].pts) { const P = toScreen(p); const d = Math.hypot(P.x - x, P.y - y); if (d < bd) { bd = d; best = m.id; } }
+  if (best) S.sel = best;
+});
+
+// ───────────────────────── sorgente: CSV esportato da GASA Sprint Lab
+$('src').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.src === 'csv') $('file').click(); else useDemo();
+});
+function useDemo() {
+  S.src = 'demo'; S.csv = null; GROUND_Y = null;
+  $('src').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x.dataset.src === 'demo'));
+  $('tSrc').textContent = 'DEMO'; setChapter(0);
+}
+$('file').addEventListener('change', async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  try { loadCSV(await f.text(), f.name); } catch (err) { alert('CSV non leggibile: ' + err.message); }
+  e.target.value = '';
+});
+
+// fase stimata confrontando ogni fotogramma con il ciclo di riferimento (coscia, ginocchio, caviglia e verso della coscia)
+const TEMPLATE = Array.from({ length: 200 }, (_, i) => { const p = i / 200; return { p, th: DEMO.thigh(p), kn: DEMO.knee(p), an: DEMO.ankle(p), dth: DEMO.thigh(p + 0.005) - DEMO.thigh(p - 0.005) }; });
+function loadCSV(text, name) {
+  const rows = text.trim().split(/\r?\n/).map((r) => r.split(','));
+  const head = rows.shift(), col = (k) => head.indexOf(k);
+  if (col('time_s') < 0) throw new Error('manca la colonna time_s: usa l’export CSV di GASA Sprint Lab');
+  const count = (k) => rows.filter((r) => r[col(k)] !== '' && col(k) >= 0).length;
+  const side = count('kneeR') >= count('kneeL') ? 'R' : 'L';
+  if (count('knee' + side) < 5) throw new Error('servono angoli sagittali di anca e ginocchio (vista laterale)');
+  const num = (r, k) => { const c = col(k); const v = c >= 0 ? parseFloat(r[c]) : NaN; return Number.isFinite(v) ? v : null; };
+  let F = rows.map((r) => ({ t: num(r, 'time_s'), thigh: num(r, 'thigh' + side) ?? (num(r, 'hip' + side) !== null && num(r, 'trunk') !== null ? num(r, 'hip' + side) - num(r, 'trunk') : null),
+    knee: num(r, 'knee' + side), ankle: num(r, 'ankle' + side), trunk: num(r, 'trunk') })).filter((f) => f.t !== null);
+  // riempie i buchi per interpolazione lineare
+  for (const k of ['thigh', 'knee', 'ankle', 'trunk']) {
+    const idx = F.map((f, i) => (f[k] !== null ? i : -1)).filter((i) => i >= 0);
+    if (!idx.length) { F.forEach((f) => (f[k] = k === 'trunk' ? 8 : 0)); continue; }
+    F.forEach((f, i) => { if (f[k] !== null) return; const a = [...idx].reverse().find((j) => j < i), b = idx.find((j) => j > i);
+      f[k] = a === undefined ? F[b][k] : b === undefined ? F[a][k] : lerp(F[a][k], F[b][k], (i - a) / (b - a)); });
+  }
+  const t0 = F[0].t; F.forEach((f) => (f.t -= t0));
+  F.forEach((f, i) => {
+    const dth = (F[Math.min(F.length - 1, i + 1)].thigh - F[Math.max(0, i - 1)].thigh);
+    let best = 0, bd = 1e9;
+    for (const T of TEMPLATE) { const d = (T.th - f.thigh) ** 2 + 0.6 * (T.kn - f.knee) ** 2 + 0.3 * (T.an - f.ankle) ** 2 + (Math.sign(T.dth) !== Math.sign(dth) ? 400 : 0); if (d < bd) { bd = d; best = T.p; } }
+    f.phase = best;
+  });
+  S.csv = { side, frames: F, dur: F[F.length - 1].t || 1, name };
+  S.src = 'csv'; S.t = 0; GROUND_Y = null;
+  $('src').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x.dataset.src === 'csv'));
+  $('tSrc').textContent = `VIDEO · ${side === 'R' ? 'DX' : 'SX'} · ${F.length} FOTOGRAMMI`;
+  setChapter(0); S.playing = true; syncPlay();
+}
+
+// ───────────────────────── ciclo principale
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const ch = CHAPTERS[S.chapter];
+  if (S.playing) {
+    S.t += dt * S.speed;
+    if (S.src === 'demo') {
+      const [a, b] = ch.range; const span = ((b - a) % 1 + 1) % 1 || 1;
+      const rel = wrap01(S.t / S.cycleSec - a);
+      if (rel > span) S.t = a * S.cycleSec;
+    }
+  }
+  for (const k of ['x', 'y', 'z']) S.cam[k] = lerp(S.cam[k], S.camT[k], 1 - Math.pow(0.002, dt));
+  const MS = muscleState(S.t);
+  draw(MS);
+  chart('chKnee', (t) => sample(t).knee, 0, 130, S.t, '#00C8FF');
+  const m = BY_ID[S.sel];
+  chart('chMus', (t) => m.act(sample(t).phase) * 100, 0, 100, S.t, '#FF4655');
+  $('vKnee').textContent = `${MS.q.knee.toFixed(1)}°`;
+  $('lMus').textContent = `${m.name} · attivazione (stima)`;
+  $('vMus').textContent = `${Math.round(MS.M[S.sel].act * 100)}%`;
+  const st = MS.q.phase < STANCE_END;
+  $('tPhase').textContent = st ? 'APPOGGIO' : 'VOLO'; $('tPhase').className = 'tag ' + (st ? 'st' : 'sw');
+  if (S.playing) $('scrub').value = Math.round(wrap01(S.t / seriesSpan()) * 1000);
+  renderBars(MS.M);
+  renderCard(MS);
+  requestAnimationFrame(loop);
+}
+resize(); sizeCharts(); setChapter(0);
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
