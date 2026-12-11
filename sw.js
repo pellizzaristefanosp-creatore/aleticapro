@@ -1,8 +1,8 @@
 // Service worker: l'app funziona anche offline dopo la prima apertura (modello e WebAssembly in cache).
-const VERSION = 'gasa-v3';
+const VERSION = 'gasa-v4';
 const CORE = [
   './', './index.html', './css/app.css', './manifest.webmanifest', './assets/icon.svg', './assets/icon-180.png', './assets/icon-512.png',
-  './js/app.js', './js/biomech.js', './js/draw.js', './js/overlay.js', './js/tools.js', './js/export.js', './js/pose.js', './js/reel.js',
+  './js/app.js', './js/biomech.js', './js/draw.js', './js/overlay.js', './js/tools.js', './js/export.js', './js/pose.js', './js/reel.js', './js/plain.js', './js/geometry.js',
   './vendor/mediapipe/vision_bundle.mjs', './vendor/mediapipe/wasm/vision_wasm_internal.js', './vendor/mediapipe/wasm/vision_wasm_internal.wasm',
   './models/pose_landmarker_full.task',
 ];

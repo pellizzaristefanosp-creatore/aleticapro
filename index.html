@@ -16,22 +16,17 @@
   <header class="top">
     <div class="brand">
       <img src="assets/icon.svg" alt="" width="28" height="28">
-      <div><b>GASA</b> BIOMECHANICS<small>SPRINT LAB · VIDEOANALISI 2D</small></div>
+      <div><b>GASA</b> BIOMECHANICS</div>
     </div>
-    <div class="top-actions">
-      <label class="btn primary" for="file">
-        <svg viewBox="0 0 24 24"><path d="M4 16v4h16v-4M12 3v13M7 8l5-5 5 5"/></svg>
-        <span>Video</span>
-      </label>
-      <input id="file" type="file" accept="video/*,image/*" hidden>
-      <button class="btn reel" id="btnReelTop" disabled title="Crea il Reel animato del fotogramma">
-        <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z"/></svg><span>Reel</span>
-      </button>
-      <button class="btn" id="btnAnalyze" disabled>
-        <svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span>Analizza</span>
-      </button>
-      <button class="btn ghost" id="btnHelp" title="Guida">?</button>
-    </div>
+    <ol class="steps" id="steps" aria-label="Passi">
+      <li data-s="1"><i>1</i><span>Carica</span></li>
+      <li data-s="2"><i>2</i><span>Controlla</span></li>
+      <li data-s="3"><i>3</i><span>Video</span></li>
+    </ol>
+    <button class="btn ghost" id="btnMore" title="Altre funzioni" aria-label="Altre funzioni">
+      <svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
+    </button>
+    <input id="file" type="file" accept="video/*,image/*" hidden>
   </header>
 
   <main class="layout">
@@ -41,10 +36,10 @@
         <video id="video" playsinline muted preload="auto"></video>
         <div class="empty" id="empty">
           <div class="empty-card">
-            <h1>Analisi biomeccanica dello sprint</h1>
-            <p>Carica un video o una foto (laterale o frontale). L'app rileva da sola le articolazioni e misura gli angoli. Tu puoi disegnarne altri con un tocco.</p>
-            <label class="btn primary big" for="file">Carica video o foto</label>
-            <p class="fine">Il video resta sul tuo dispositivo: l'analisi avviene nel browser.</p>
+            <h1>Analizza il tuo sprint</h1>
+            <p>Carica una foto o un video ripreso di lato. L'app trova da sola gli angoli più importanti e ti prepara un video da pubblicare.</p>
+            <label class="btn primary big" for="file">Carica foto o video</label>
+            <p class="fine">Resta tutto sul tuo telefono: niente viene inviato online.</p>
           </div>
         </div>
         <div class="hud" id="hud">
@@ -77,23 +72,48 @@
       </div>
       <div class="markers" id="markers"></div>
 
-      <div class="tools" id="tools"></div>
-      <div class="tool-help" id="toolHelp"></div>
+      <div class="draw-bar" id="drawBar" hidden>
+        <div class="tools" id="tools"></div>
+        <div class="tool-help" id="toolHelp"></div>
+      </div>
+
+      <div class="simple" id="simple" hidden>
+        <p class="lead" id="lead"></p>
+        <div class="cards" id="cards"></div>
+        <label class="title-field"><span>Titolo del video</span><input id="reelTitle" value="TRIPLA ESTENSIONE: C'È DAVVERO?" maxlength="60"></label>
+      </div>
+      <div class="cta" id="cta" hidden>
+        <label class="btn" for="file">Cambia file</label>
+        <button class="btn" id="btnDraw">Disegna</button>
+        <button class="btn primary big" id="btnReelTop">Crea il video</button>
+      </div>
     </section>
 
-    <aside class="panel">
+    <aside class="panel" id="panel" aria-label="Altre funzioni">
+      <div class="panel-head">
+        <b>Altre funzioni</b>
+        <button class="btn small" id="btnHelp">Guida</button>
+        <button class="btn small" id="btnMoreClose" aria-label="Chiudi">Chiudi</button>
+      </div>
       <nav class="tabs" id="tabs">
         <button data-tab="angles" class="on">Angoli</button>
-        <button data-tab="events">Eventi</button>
+        <button data-tab="events">Appoggi</button>
         <button data-tab="chart">Grafico</button>
         <button data-tab="compare">Confronto</button>
-        <button data-tab="export">Export</button>
+        <button data-tab="export">Salva</button>
       </nav>
 
       <div class="tab on" data-tab="angles">
         <div class="row">
+          <span class="lbl">Scelta degli angoli</span>
+          <div class="seg small" id="modeSeg">
+            <button data-m="simple" class="on">La fa l'app</button><button data-m="manual">Li scelgo io</button>
+          </div>
+        </div>
+        <div class="row"><button class="btn" id="btnAnalyze" disabled>Analizza tutto il video</button></div>
+        <div class="row">
           <div class="seg" id="viewSeg">
-            <button data-v="auto" class="on">Auto</button><button data-v="sagittale">Sagittale</button><button data-v="frontale">Frontale</button>
+            <button data-v="auto" class="on">Auto</button><button data-v="sagittale">Di lato</button><button data-v="frontale">Di fronte</button>
           </div>
         </div>
         <div class="row" id="legRow">
@@ -107,8 +127,8 @@
         <table class="values" id="values"></table>
         <div class="row tight">
           <label class="check"><input type="checkbox" id="optSkeleton" checked> Scheletro</label>
-          <label class="check"><input type="checkbox" id="optLive" checked> Rilevamento automatico</label>
-          <label class="check"><input type="checkbox" id="optLow"> Valori a bassa confidenza</label>
+          <label class="check"><input type="checkbox" id="optLive" checked> Trova l'atleta da solo</label>
+          <label class="check"><input type="checkbox" id="optLow"> Mostra anche le misure incerte</label>
         </div>
         <h2 class="sec">Angoli disegnati</h2>
         <ul class="shapes" id="shapes"><li class="muted">Nessuno: scegli uno strumento sotto al video.</li></ul>
@@ -163,14 +183,6 @@
           <button class="btn" id="btnJson">Report JSON</button>
           <button class="btn" id="btnMd">Report testo</button>
         </div>
-        <h2 class="sec">Reel animato del fotogramma</h2>
-        <p class="fine">Video 9:16 con zoom sulle articolazioni, archi animati, valori, sottotitoli e sintesi finale. Usa gli angoli attivi e quelli che hai disegnato sul fotogramma corrente (foto o video in pausa).</p>
-        <div class="grid2">
-          <label>Titolo d'apertura<input id="reelTitle" value="TRIPLA ESTENSIONE: C'È DAVVERO?"></label>
-          <label>Avvicinamento<select id="reelPre"><option value="1">rallenty prima del fermo</option><option value="0">solo fermo immagine</option></select></label>
-        </div>
-        <button class="btn primary" id="btnReel">Crea Reel animato</button>
-        <div id="reelOut" class="reel-out"></div>
         <h2 class="sec">Video analizzato</h2>
         <div class="grid2">
           <label>Formato<select id="expFormat"><option value="reel">Reel 9:16 (1080×1920)</option><option value="reel720">Reel leggero (720×1280)</option><option value="orig">Originale</option></select></label>
@@ -184,17 +196,30 @@
     </aside>
   </main>
 
+  <div class="scrim" id="scrim" hidden></div>
+
+  <dialog id="reelDlg" class="reel-dlg">
+    <h2>Il tuo video è pronto</h2>
+    <div id="reelOut" class="reel-out"></div>
+    <div class="dlg-actions">
+      <button class="btn primary big" id="btnShareReel" hidden>Salva o condividi</button>
+      <a class="btn primary big" id="btnDownloadReel" hidden>Scarica il video</a>
+      <button class="btn" id="btnReelBack">Torna agli angoli</button>
+    </div>
+    <p class="fine" id="reelInfo"></p>
+  </dialog>
+
   <dialog id="help">
     <h2>Come si usa</h2>
     <ol>
-      <li><b>Carica il video</b>: ripresa laterale (sagittale) o frontale, camera ferma e all'altezza dell'anca se possibile.</li>
-      <li>Metti in pausa: l'app <b>riconosce da sola</b> le articolazioni e mostra gli angoli del profilo. Scegli quali con i chip.</li>
-      <li><b>Analizza</b> elabora tutti i fotogrammi dell'intervallo: tracking più stabile, grafici, eventi automatici.</li>
-      <li><b>Disegna</b>: scegli uno strumento, tocca e trascina. La lente ti aiuta a essere preciso, il magnete aggancia il punto all'articolazione e l'angolo segue l'atleta in tutti i fotogrammi.</li>
-      <li><b>Auto</b>: tocca un'articolazione e ottieni subito l'angolo anatomico.</li>
-      <li><b>Terreno</b>: se la camera è inclinata, traccia il terreno per correggere verticali e orizzontali.</li>
+      <li><b>Carica</b> una foto o un video. Meglio se ripreso di lato, con il telefono fermo.</li>
+      <li><b>Controlla</b>: l'app mostra da sola gli angoli più importanti. Con un video, scorri fino al momento che ti interessa.</li>
+      <li>Vuoi un angolo in più? <b>Tocca un'articolazione</b> sulla foto (anca, ginocchio, caviglia, gomito, spalla).</li>
+      <li>Non ti serve un angolo? Tocca la sua scheda per <b>nasconderlo</b>.</li>
+      <li><b>Disegna</b> apre gli strumenti per tracciare linee e angoli a mano.</li>
+      <li><b>Crea il video</b>: in meno di un minuto hai il Reel da salvare o condividere.</li>
     </ol>
-    <p class="fine">Colori: <span style="color:#00C8FF">blu = confidenza alta</span>, <span style="color:#FFD447">giallo = media</span>, <span style="color:#8A97A8">grigio = bassa (valore non mostrato)</span>. Le misure sono proiezioni 2D: dipendono dall'allineamento della camera. Tasti: ←/→ fotogramma, spazio play, Canc elimina, Ctrl+Z annulla.</p>
+    <p class="fine">I colori: <span style="color:#00C8FF">azzurro = misura sicura</span>, <span style="color:#FFD447">giallo = misura incerta</span>, <span style="color:#B4C0CE">grigio = non misurabile</span>. Gli angoli sono presi da un'immagine: se la ripresa non è perfettamente di lato possono sbagliare di qualche grado.</p>
     <form method="dialog"><button class="btn primary">Ho capito</button></form>
   </dialog>
 

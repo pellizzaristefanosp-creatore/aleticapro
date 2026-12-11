@@ -19,6 +19,14 @@ python3 -m http.server 8000      # poi apri http://localhost:8000
 Su iPhone si può pubblicare la cartella su un hosting statico (GitHub Pages, Vercel, Netlify) e
 aggiungerla alla schermata Home: si apre a schermo intero.
 
+### Uso in 3 passi
+
+1. **Carica** una foto o un video.
+2. **Controlla**: l'app mostra da sola i 4-5 angoli più importanti, con schede in parole semplici ("Ginocchio della gamba di spinta · ancora piegato · misura sicura"). Un tocco su un'articolazione aggiunge un angolo, un tocco su una scheda lo nasconde, **Disegna** apre gli strumenti manuali.
+3. **Crea il video**: il Reel viene creato sul telefono, con anteprima dal vivo, e si salva o si condivide.
+
+Tutte le funzioni avanzate (scelta manuale degli angoli, appoggi, grafici, confronto, esportazioni) sono nel menu **⋯ Altre funzioni**.
+
 ### Cosa fa da sola
 
 - **Rileva l'atleta e le articolazioni** a ogni fotogramma in pausa. Con **Analizza** elabora tutto l'intervallo IN–OUT.

@@ -253,7 +253,7 @@ def frontal(P, ground_rad=0.0) -> dict:
         valgus = np.sign(cross) == np.sign(cross_mid)
         other = SIDE["R" if k == "L" else "L"]
         swing = P[other["an"], 1] - P[s["an"], 1] > 0.08 * (leg_length(P, s) or 1)
-        out[f"fppa{k}"] = Metric((1 if valgus else -1) * (180 - inc), LOW if swing else conf_from_vis(P[s["hip"], 3], P[s["kn"], 3], P[s["an"], 3]),
+        out[f"fppa{k}"] = Metric((1 if valgus else -1) * (180 - inc), LOW if (swing or 180 - inc > 30) else conf_from_vis(P[s["hip"], 3], P[s["kn"], 3], P[s["an"], 3]),
                                  label=f"FPPA ginocchio {s['label']}", hint="arto in volo: non interpretabile" if swing else "+ valgo / − varo (in appoggio)")
         side = np.sign(hip[0] - hipM[0]) or 1
         out[f"footMid{k}"] = Metric((an[0] - hipM[0]) * side / hipW * 100, conf_from_vis(P[s["an"], 3], P[23, 3], P[24, 3]), "% bacino",

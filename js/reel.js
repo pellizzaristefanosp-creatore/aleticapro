@@ -3,6 +3,8 @@
 import { S, poseAt, metricsAt, activeMetricKeys, media, viewAt } from './app.js';
 import * as B from './biomech.js';
 import * as T from './tools.js';
+import { geometry as geo } from './geometry.js';
+import { plainName, plainSentence, plainMeaning, CONF_WORD, VIEW_WORD } from './plain.js';
 import { drawSkeleton, bodyBox } from './overlay.js';
 import { C, CONF_COLOR, fmt, line, joint, arc, pill, roundRect, hexA } from './draw.js';
 
@@ -17,64 +19,9 @@ const mul = (a, k) => ({ x: a.x * k, y: a.y * k });
 const len = (a) => Math.hypot(a.x, a.y);
 const ext = (from, through, k) => add(through, mul(sub(through, from), k));
 
-/** vertice, raggio di riferimento (a), segmento misurato (c) e linee extra per ogni metrica */
-export function geometry(key, P, M, view) {
-  const side = /[LR]$/.test(key) ? key.slice(-1) : null;
-  const base = side ? key.slice(0, -1) : key;
-  const s = side ? B.SIDE[side] : null;
-  const dir = M.meta?.dir || 1;
-  const F = B.frame(S.groundRad, view === 'frontale' ? 1 : dir);
-  const sh = M.meta?.sh || B.mid(P[11], P[12]);
-  const hip = M.meta?.hip || B.mid(P[23], P[24]);
-  const g = (k) => P[s[k]];
-  const up = F.up, down = mul(F.up, -1);
-  switch (base) {
-    case 'trunk': { const L = len(sub(sh, hip)); return { v: hip, a: add(hip, mul(up, L)), c: sh, ref: 'dashed' }; }
-    case 'trunkH': { const L = len(sub(sh, hip)); const sg = Math.sign((sh.x - hip.x) * F.g.x + (sh.y - hip.y) * F.g.y) || 1; return { v: hip, a: add(hip, mul(F.g, L * sg)), c: sh, ref: 'dashed' }; }
-    case 'head': { const ear = P[B.SIDE[M.meta?.near || 'L'].ear]; return { v: sh, a: ext(hip, sh, 0.4), c: ear, ref: 'dashed' }; }
-    case 'hip': return { v: g('hip'), a: ext(sh, g('hip'), 0.5), c: g('kn'), ref: 'dashed', extra: [[sh, g('hip')]] };
-    case 'thigh': { const L = len(sub(g('kn'), g('hip'))); return { v: g('hip'), a: add(g('hip'), mul(down, L)), c: g('kn'), ref: 'dashed' }; }
-    case 'knee': return { v: g('kn'), a: ext(g('hip'), g('kn'), 0.5), c: g('an'), ref: 'dashed', extra: [[g('hip'), g('kn')]] };
-    case 'ankle': { const fd = sub(g('toe'), g('heel')); return { v: g('an'), a: add(g('an'), fd), c: g('kn'), ref: 'dashed', extra: [[g('heel'), g('toe')]], abs: true }; }
-    case 'tibia': { const L = len(sub(g('kn'), g('an'))); return { v: g('an'), a: add(g('an'), mul(up, L * 1.05)), c: g('kn'), ref: 'vertical' }; }
-    case 'elbow': return { v: g('el'), a: g('sh'), c: g('wr'), ref: 'solid' };
-    case 'bodyLine': {
-      const fp = B.footPoint(P, s, F); const L = len(sub(sh, fp));
-      const sg = Math.sign((sh.x - fp.x) * F.g.x + (sh.y - fp.y) * F.g.y) || 1;
-      return { v: fp, a: add(fp, mul(F.g, L * 0.8 * sg)), c: sh, ref: 'horizontal' };
-    }
-    case 'pelvis': case 'shoulders': case 'headTilt': {
-      const [i, j] = base === 'pelvis' ? [23, 24] : base === 'shoulders' ? [11, 12] : [7, 8];
-      const a = P[i], b = P[j]; const right = a.x > b.x ? a : b; const left = a.x > b.x ? b : a;
-      const L = len(sub(right, left));
-      return { v: left, a: add(left, mul(F.g, L * 1.2)), c: right, ref: 'horizontal' };
-    }
-    case 'trunkLat': { const L = len(sub(sh, hip)); return { v: hip, a: add(hip, mul(up, L)), c: sh, ref: 'dashed' }; }
-    case 'fppa': return { v: g('kn'), a: ext(g('hip'), g('kn'), 0.5), c: g('an'), ref: 'dashed', extra: [[g('hip'), g('kn')]], abs: true };
-    default: return null;
-  }
-}
+const geometry = (key, P, M, view) => geo(key, P, M, view, S.groundRad);
 
-// ---------------- testi narrativi (solo valori misurati) ----------------
-function sentence(key, m) {
-  if (!m) return '';
-  if (m.conf === 'bassa') return `${m.label}: non misurabile in modo affidabile in questo fotogramma.`;
-  const v = Math.abs(m.value).toFixed(0);
-  const base = key.replace(/[LR]$/, '');
-  const conf = m.conf === 'media' ? ' Confidenza media.' : '';
-  switch (base) {
-    case 'trunk': return `Tronco inclinato di ${v}° rispetto alla verticale.${conf}`;
-    case 'trunkH': return `Tronco a ${v}° dal suolo.${conf}`;
-    case 'head': return `Testa ${m.value >= 0 ? 'flessa' : 'estesa'} di ${v}° rispetto al tronco.${conf}`;
-    case 'hip': return `${m.label}: ${v}° di ${m.value >= 0 ? 'flessione' : 'estensione'} rispetto al tronco.${conf}`;
-    case 'knee': return `${m.label.replace(' (flessione)', '')}: ${v}° di flessione${m.value < 10 ? ', quasi esteso' : ''}.${conf}`;
-    case 'ankle': return `${m.label}: ${v}° di ${m.value >= 0 ? 'dorsiflessione' : 'plantarflessione'}. I punti del piede sono stimati.`;
-    case 'tibia': return `${m.label}: ${v}°${m.value > 0 ? ', ginocchio davanti alla caviglia' : ''}.${conf}`;
-    case 'bodyLine': return `Linea del corpo dal piede alle spalle: ${v}° dal suolo.${conf}`;
-    case 'fppa': return `${m.label}: ${v}° di ${m.value >= 0 ? 'valgo' : 'varo'} in proiezione 2D.${conf}`;
-    default: return `${m.label}: ${fmt(m)}.${conf}`;
-  }
-}
+const sentence = (key, m, M) => plainSentence(key, m, M);
 
 // ---------------- impaginazione ----------------
 const OW = 1080, OH = 1920, VY = 250, VH = 1180, FPS = 30;
@@ -164,7 +111,7 @@ function pillOut(c, p, value, sub, color, a = 1) {
 }
 
 /** animazione di un angolo: punto → segmenti → arco → valore */
-function animAngle(c, cam, G, m, prog) {
+function animAngle(c, cam, G, m, prog, label) {
   const u = enterVideo(c, cam);
   const col = CONF_COLOR[m.conf] || C.grey;
   const p1 = ease(prog / 0.25), p2 = ease((prog - 0.2) / 0.35), p3 = ease((prog - 0.5) / 0.3);
@@ -183,7 +130,7 @@ function animAngle(c, cam, G, m, prog) {
     const ly = Math.min(Math.max(v.y - 170, VY + 110), VY + VH - 110);
     c.save(); c.globalAlpha = ease((p3 - 0.6) / 0.4) * 0.8; line(c, v, { x: lx, y: ly }, 1, col, 2); c.restore();
     const val = measurable ? `${m.conf === 'bassa' ? '~' : ''}${(G.abs ? Math.abs(m.value) : m.value).toFixed(0)}°` : 'n.m.';
-    pillOut(c, { x: lx, y: ly }, val, `${m.label.toUpperCase()} · ${m.conf}`, col, ease((p3 - 0.6) / 0.4));
+    pillOut(c, { x: lx, y: ly }, val, `${label} · ${CONF_WORD[m.conf]}`, col, ease((p3 - 0.6) / 0.4));
   }
 }
 
@@ -212,14 +159,14 @@ export function buildStoryboard(opts = {}) {
   const measured = keys.filter((k) => mm.M[k].conf !== 'bassa');
   const lowKeys = keys.filter((k) => mm.M[k].conf === 'bassa');
   const shapes = S.shapes.filter((sh) => T.visible(sh, f));
-  const scenes = [{ k: 'hook', d: 3, sub: opts.subHook || 'Analisi biomeccanica di questo fotogramma.' }];
+  const scenes = [{ k: 'hook', d: 3, sub: opts.subHook || 'Guardiamo gli angoli di questa partenza.' }];
   if (opts.preroll && !S.isImage && S.analyzed && f > S.rangeIn) {
     const from = Math.max(S.rangeIn, f - Math.round(S.fps * 0.6));
-    scenes.push({ k: 'play', from, to: f, slow: 4, d: ((f - from + 1) / S.fps) * 4 + 0.4, sub: 'Rallentiamo fino al fotogramma analizzato.' });
+    scenes.push({ k: 'play', from, to: f, slow: 4, d: ((f - from + 1) / S.fps) * 4 + 0.4, sub: 'Al rallentatore, fino al momento analizzato.' });
   }
-  if (shapes.length) scenes.push({ k: 'shapes', shapes, d: 1.4 * shapes.length + 2.2, sub: 'Gli angoli che hai disegnato.' });
-  scenes.push({ k: 'skel', d: 2.4, sub: 'Riconoscimento automatico delle articolazioni.' });
-  for (const k of measured.slice(0, 9)) scenes.push({ k: 'metric', key: k, d: 3.8, sub: sentence(k, mm.M[k]) });
+  if (shapes.length) scenes.push({ k: 'shapes', shapes, d: 1.4 * shapes.length + 2.2, sub: 'Gli angoli disegnati a mano.' });
+  scenes.push({ k: 'skel', d: 2.4, sub: 'L\'app riconosce da sola le articolazioni.' });
+  for (const k of measured.slice(0, 9)) scenes.push({ k: 'metric', key: k, d: 3.8, sub: sentence(k, mm.M[k], mm.M) });
   scenes.push({ k: 'concl', d: 6.5, measured, lowKeys, sub: null });
   scenes.push({ k: 'end', d: 2.5, sub: null });
   let t = 0;
@@ -233,8 +180,8 @@ function renderAt(c, sb, tt, opts) {
   const { P, mm, view } = sb;
   const wide = camFit(P);
   const near = mm.M.meta?.near || 'L';
-  const chap = { hook: 'ANALISI', play: 'AVVICINAMENTO', shapes: 'ANGOLI DISEGNATI', skel: 'TRACKING ARTICOLARE', metric: 'MISURA', concl: 'CONCLUSIONI', end: '' }[s.k];
-  let footer = `${S.isImage ? 'FOTO' : `F ${sb.f} · ${(sb.f / S.fps).toFixed(3)} s`} · VISTA ${view.toUpperCase()} · MISURE 2D`;
+  const chap = { hook: 'ANALISI DELLO SPRINT', play: 'AL RALLENTATORE', shapes: 'ANGOLI DISEGNATI', skel: 'LE ARTICOLAZIONI', metric: 'ANGOLO PER ANGOLO', concl: 'IN BREVE', end: '' }[s.k];
+  let footer = `${S.isImage ? 'FOTO' : 'FERMO IMMAGINE'} · ${(VIEW_WORD[view] || '').toUpperCase()}`;
   if (s.k === 'hook') {
     const cam = lerpCam(wide, { ...wide, k: wide.k * 1.12 }, ease(lt / s.d));
     drawBase(c, cam, 0.25);
@@ -252,7 +199,7 @@ function renderAt(c, sb, tt, opts) {
     const cam = camFit(Pi);
     drawBase(c, cam, 0.1);
     const u = enterVideo(c, cam); drawSkeleton(c, Pi, u / 1.4, near, view); c.restore();
-    footer = `F ${i} · RALLENTATO ${s.slow}×`;
+    footer = `RALLENTATO ${s.slow} VOLTE`;
   } else if (s.k === 'shapes') {
     drawBase(c, wide, 0.12);
     const u = enterVideo(c, wide);
@@ -260,7 +207,7 @@ function renderAt(c, sb, tt, opts) {
       const a = ease((lt - 0.4 - n * 1.4) / 0.6);
       if (a <= 0) return;
       c.save(); c.globalAlpha = a;
-      T.drawShape(c, sh, T.resolve(sh, P), u / 1.2, { groundRad: S.groundRad, pxPerM: S.pxPerM });
+      T.drawShape(c, sh, T.resolve(sh, P), u * 1.5, { groundRad: S.groundRad, pxPerM: S.pxPerM });
       c.restore();
     });
     c.restore();
@@ -279,27 +226,28 @@ function renderAt(c, sb, tt, opts) {
     const cam = lerpCam(wide, { cx: focus.x, cy: focus.y, k: Math.max(wide.k, kz) }, z);
     drawBase(c, cam, 0.18);
     const u = enterVideo(c, cam); c.save(); c.globalAlpha = 0.45; drawSkeleton(c, P, u / 1.4, near, view); c.restore(); c.restore();
-    animAngle(c, cam, G, m, Math.min(1, Math.max(0, lt - 0.45) / 1.6));
+    animAngle(c, cam, G, m, Math.min(1, Math.max(0, lt - 0.45) / 1.6), plainName(s.key, mm.M).short);
     c.setTransform(1, 0, 0, 1, 0, 0);
-    const name = m.label.toUpperCase();
+    const name = plainName(s.key, mm.M).full.toUpperCase();
     c.save(); c.font = `900 54px ${FONT}`; txt(c, 70, VY + 80, wrap(c, name, OW - 140)[0], 54, C.blue, 900, 'left', ease(lt / 0.4)); c.restore();
   } else if (s.k === 'concl') {
     c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = C.bg; c.fillRect(0, 0, OW, OH);
-    txt(c, 70, VY + 70, 'SINTESI', 66, C.white, 900);
-    const rows = s.measured.slice(0, 9);
+    txt(c, 70, VY + 70, 'IN BREVE', 66, C.white, 900);
+    const rows = s.measured.slice(0, 8);
     rows.forEach((k, n) => {
-      const m = mm.M[k]; const a = ease((lt - 0.3 - n * 0.18) / 0.4); const y = VY + 170 + n * 92;
-      c.save(); c.globalAlpha = a * 0.95; c.fillStyle = 'rgba(21,33,49,0.95)'; roundRect(c, 60, y, OW - 120, 78, 14); c.fill();
-      c.fillStyle = CONF_COLOR[m.conf]; c.fillRect(60, y + 14, 6, 50); c.restore();
-      c.save(); c.font = `700 30px ${FONT}`; const lab = wrap(c, m.label, 640)[0]; c.restore();
-      txt(c, 90, y + 50, lab, 30, C.white, 700, 'left', a);
-      txt(c, OW - 90, y + 52, fmt(m), 40, CONF_COLOR[m.conf], 900, 'right', a);
+      const m = mm.M[k]; const a = ease((lt - 0.3 - n * 0.18) / 0.4); const y = VY + 170 + n * 104;
+      c.save(); c.globalAlpha = a * 0.95; c.fillStyle = 'rgba(21,33,49,0.95)'; roundRect(c, 60, y, OW - 120, 90, 14); c.fill();
+      c.fillStyle = CONF_COLOR[m.conf]; c.fillRect(60, y + 14, 6, 62); c.restore();
+      c.save(); c.font = `700 30px ${FONT}`; const lab = wrap(c, plainName(k, mm.M).full, 700)[0]; c.restore();
+      txt(c, 90, y + 40, lab, 30, C.white, 700, 'left', a);
+      txt(c, 90, y + 72, plainMeaning(k, m), 22, '#C9D2DD', 600, 'left', a);
+      txt(c, OW - 90, y + 60, `${Math.abs(m.value).toFixed(0)}°`, 44, CONF_COLOR[m.conf], 900, 'right', a);
     });
-    const yN = VY + 190 + rows.length * 92;
+    const yN = VY + 200 + rows.length * 104;
     const notes = [];
-    if (s.lowKeys.length) notes.push(`Non misurabili qui: ${s.lowKeys.map((k) => mm.M[k].label).join(', ')}.`);
-    notes.push(S.isImage || !S.analyzed ? 'Un solo fotogramma: non mostra toe-off, tempi né sequenza delle estensioni.' : 'Misure su un fotogramma della sequenza analizzata.');
-    notes.push('Proiezioni 2D: dipendono dall\'allineamento della camera. Blu = confidenza alta, giallo = media.');
+    if (s.lowKeys.length) notes.push(`Qui non si vede abbastanza bene: ${s.lowKeys.map((k) => plainName(k, mm.M).full.toLowerCase()).join(', ')}.`);
+    notes.push(S.isImage ? 'È una sola foto: non dice come continua il movimento.' : 'Sono gli angoli di un solo istante del video.');
+    notes.push('Azzurro = misura sicura. Giallo = misura incerta. Angoli presi dall\'immagine: possono sbagliare di qualche grado.');
     c.save(); c.font = `600 28px ${FONT}`; let y = yN;
     for (const nt of notes) for (const l of wrap(c, nt, OW - 140)) { txt(c, 70, y, l, 28, '#C9D2DD', 600, 'left', ease((lt - 1.5) / 0.6)); y += 40; }
     c.restore();
@@ -364,6 +312,7 @@ export async function recordReel(opts) {
       const tp = performance.now(); rec.pause(); await opts.seek(sb.f); rec.resume(); pausedMs += performance.now() - tp; lastPlayFrame = sb.f;
     }
     renderAt(c, sb, tt, opts);
+    opts.onFrame?.(cv);
     if (canReq) track.requestFrame();
     const target = t0 + pausedMs + ((i + 1) * 1000) / FPS;
     const wait = target - performance.now();

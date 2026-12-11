@@ -1,5 +1,6 @@
 // Disegno automatico degli angoli sui landmark (sagittale e frontale).
 import { SIDE, BONES, mid, frame, footPoint } from './biomech.js';
+import { geometry } from './geometry.js';
 import { C, CONF_COLOR, fmt, line, glowLine, joint, arc, pill, crosshair, text, Labels } from './draw.js';
 
 const ext = (from, through, k = 0.6) => ({ x: through.x + (through.x - from.x) * k, y: through.y + (through.y - from.y) * k });
@@ -185,4 +186,26 @@ export function bodyBox(P) {
     minX = Math.min(minX, P[i].x); maxX = Math.max(maxX, P[i].x); minY = Math.min(minY, P[i].y); maxY = Math.max(maxY, P[i].y);
   }
   return { minX, maxX, minY, maxY };
+}
+
+/**
+ * Grafica semplice e grande per gli angoli scelti: linea di riferimento tratteggiata, segmento luminoso,
+ * arco e un'etichetta con numero grande e nome in parole semplici.
+ */
+export function drawKeys(ctx, P, M, keys, opts) {
+  const u = opts.u;
+  for (const k of keys) {
+    const m = M[k];
+    const G = geometry(k, P, M, opts.view, opts.groundRad || 0);
+    if (!m || !G) continue;
+    const col = colorOf(m);
+    const refCol = G.ref === 'vertical' || G.ref === 'horizontal' ? C.yellow : C.white;
+    if (G.extra) for (const [a, b] of G.extra) line(ctx, a, b, u, col, 2.2);
+    line(ctx, G.v, G.a, u, G.ref === 'solid' ? col : refCol, 1.6, G.ref === 'solid' ? null : [6, 5]);
+    glowLine(ctx, G.v, G.c, u, col, 3.6);
+    joint(ctx, G.v, u, col, 5);
+    const ok = m.conf !== 'bassa' || opts.showLow;
+    const val = ok ? `${m.conf === 'bassa' ? '~' : ''}${Math.abs(m.value).toFixed(0)}°` : '?';
+    arc(ctx, G.a, G.v, G.c, u, col, val, { r: 34, sub: opts.nameOf ? opts.nameOf(k) : k });
+  }
 }

@@ -1,7 +1,8 @@
 // GASA Biomechanics — Sprint Lab: controller principale.
 import * as B from './biomech.js';
 import { getLandmarker, resetVideoLandmarker, landmarksFromResult } from './pose.js';
-import { drawSkeleton, drawSagittal, drawFrontal, legsToShow, bodyBox } from './overlay.js';
+import { drawSkeleton, drawSagittal, drawFrontal, drawKeys, legsToShow, bodyBox } from './overlay.js';
+import { keyAngles, plainName, plainMeaning, CONF_WORD, VIEW_WORD } from './plain.js';
 import * as T from './tools.js';
 import { C, CONF_COLOR, fmt, text as drawText, Labels } from './draw.js';
 import { exportPNG, exportCSV, exportJSON, exportMarkdown, exportVideo, renderFrameTo } from './export.js';
@@ -34,6 +35,7 @@ export const S = {
   shapes: [], tool: 'select', magnet: true, sel: null, draft: null, history: [],
   events: [], A: null, B: null, chartKeys: ['trunk', 'kneeL', 'kneeR'],
   zoom: 1, panX: 0, panY: 0, busy: false, cancel: false, playing: false,
+  simple: true, hidden: [],
 };
 
 // ---------------- dati per frame ----------------
@@ -109,7 +111,9 @@ photo.addEventListener('load', async () => {
   S.frame = 0;
   restoreProject();
   await detectSingle(0, ++seekToken);
-  hint(`Foto ${S.W}×${S.H}: angoli automatici sul fermo immagine. Disegna con gli strumenti sotto.`);
+  S.hidden = [];
+  hint('');
+  setStep(2);
   refreshAll();
 });
 
@@ -128,7 +132,9 @@ video.addEventListener('loadedmetadata', async () => {
   restoreProject();
   await gotoFrame(0);
   $('#btnAnalyze').disabled = false; $('#btnReelTop').disabled = false;
-  hint(`Video ${S.W}×${S.H} · ${S.fps} fps${S.fpsAuto ? ' (stimati)' : ''} · ${video.duration.toFixed(2)} s`);
+  S.hidden = [];
+  hint('');
+  setStep(2);
   refreshAll();
 });
 
@@ -201,26 +207,25 @@ export async function gotoFrame(f, detect = true) {
 
 async function detectSingle(f, token) {
   try {
-    hint('Rilevamento articolazioni…');
+    hint('Cerco l\'atleta…');
     const lm = await getLandmarker('IMAGE', S.model);
     if (token !== seekToken) return;
     const res = lm.detect(media());
     setPose(f, landmarksFromResult(res));
-    if (!S.px[f]) hint('Atleta non rilevato in questo fotogramma.');
+    if (!S.px[f]) hint('Qui non vedo l\'atleta.');
     else hint('');
     render(); updateTransport();
-  } catch (e) { console.error(e); hint('Errore nel caricamento del modello di pose.'); }
+  } catch (e) { console.error(e); hint('Non riesco ad avviare il riconoscimento. Ricarica la pagina.'); }
 }
 
 // ---------------- analisi completa ----------------
-$('#btnAnalyze').addEventListener('click', analyze);
+$('#btnAnalyze').addEventListener('click', () => analyze());
 $('#btnCancel').addEventListener('click', () => { S.cancel = true; });
 
-async function analyze() {
+async function analyze(a = S.rangeIn, b = S.rangeOut, quiet = false) {
   if (S.busy) return;
   S.busy = true; S.cancel = false;
   pause();
-  const a = S.rangeIn, b = S.rangeOut;
   $('#progress').hidden = false;
   try {
     resetVideoLandmarker(S.model);
@@ -238,15 +243,17 @@ async function analyze() {
         const p = (f - a + 1) / (b - a + 1);
         $('#progressBar').style.width = `${p * 100}%`;
         const el = (performance.now() - t0) / 1000;
-        $('#progressText').textContent = `Analisi ${f - a + 1}/${b - a + 1} · ${Math.round(el / p - el)} s`;
+        $('#progressText').textContent = quiet ? 'Preparo il rallentatore…' : `Analizzo il video… ancora ${Math.round(el / p - el)} s`;
         updateTransport();
       }
     }
     rebuildSeries();
     S.analyzed = true;
     const found = S.raw.slice(a, b + 1).filter(Boolean).length;
-    if (viewAt(a) !== 'frontale') autoEvents(false);
-    hint(`Analisi completata: atleta rilevato in ${found}/${b - a + 1} fotogrammi${S.swaps ? ` · ${S.swaps} scambi sx/dx corretti` : ''}.`);
+    if (!quiet) {
+      if (viewAt(a) !== 'frontale') autoEvents(false);
+      hint(`Fatto: atleta trovato in ${found} immagini su ${b - a + 1}.`);
+    }
   } catch (e) {
     console.error(e); hint('Analisi interrotta: ' + e.message);
   } finally {
@@ -305,12 +312,19 @@ export function drawOverlays(c, u, f, opts = {}) {
     if (S.skeleton && !opts.noSkeleton) drawSkeleton(c, P, u, mm.M.meta?.near || S.seqNear || 'L', mm.view);
     const o = { u, groundRad: S.groundRad, legs: S.legs, showLow: S.showLow };
     Labels.begin();
-    if (mm.view === 'frontale') drawFrontal(c, P, mm.M, S.show, o); else drawSagittal(c, P, mm.M, S.show, o);
-    Labels.flush(c, u, bodyBox(P), S.W, S.H, opts.bounds);
+    if (S.simple) {
+      const ub = u * 1.3; // grafica più grande e leggibile
+      drawKeys(c, P, mm.M, activeMetricKeys(mm), { u: ub, view: mm.view, groundRad: S.groundRad, showLow: S.showLow, nameOf: (k) => plainName(k, mm.M).short });
+      Labels.flush(c, ub, bodyBox(P), S.W, S.H, opts.bounds);
+    } else {
+      if (mm.view === 'frontale') drawFrontal(c, P, mm.M, S.show, o); else drawSagittal(c, P, mm.M, S.show, o);
+      Labels.flush(c, u, bodyBox(P), S.W, S.H, opts.bounds);
+    }
   }
   const env = { groundRad: S.groundRad, pxPerM: S.pxPerM };
   if (S.groundShape) T.drawShape(c, S.groundShape, S.groundShape.pts, u, env);
-  for (const sh of S.shapes) if (T.visible(sh, f)) T.drawShape(c, sh, T.resolve(sh, P), u, env, !opts.export && sh.id === S.sel);
+  const us = S.simple ? u * 1.3 : u;
+  for (const sh of S.shapes) if (T.visible(sh, f)) T.drawShape(c, sh, T.resolve(sh, P), us, env, !opts.export && sh.id === S.sel);
 }
 
 function render() {
@@ -413,7 +427,7 @@ function updateTransport() {
   $('#hudFrame').textContent = `F ${S.frame} · ${(S.frame / S.fps).toFixed(3)} s`;
   const v = S.loaded && poseAt(S.frame) ? viewAt(S.frame) : null;
   const el = $('#hudView');
-  el.textContent = v ? `VISTA ${v.toUpperCase()}${S.view === 'auto' ? ' · AUTO' : ''}` : (S.loaded ? 'NESSUN ATLETA' : '—');
+  el.textContent = v ? VIEW_WORD[v] : (S.loaded ? 'Atleta non trovato' : '—');
   el.className = `tag ${v === 'frontale' ? 'front' : v ? 'sag' : ''}`;
 }
 
@@ -453,7 +467,7 @@ canvas.addEventListener('pointerdown', (ev) => {
   if (tool === 'auto') {
     const P = poseAt(S.frame);
     const i = T.snapLandmark(p, P, snapRadius() * 1.6, T.AUTO_IDS);
-    if (i == null) { hint('Tocca vicino a un\'articolazione rilevata (anca, ginocchio, caviglia, gomito, spalla).'); return; }
+    if (i == null) { hint('Tocca più vicino a un\'articolazione: anca, ginocchio, caviglia, gomito o spalla.'); return; }
     pushHistory();
     const sh = T.autoShape(i, P, S.frame);
     S.shapes.push(sh); S.sel = sh.id;
@@ -504,6 +518,17 @@ canvas.addEventListener('pointermove', (ev) => {
 function endPointer(ev) {
   pointers.delete(ev.pointerId);
   if (drag?.kind === 'pinch') { if (pointers.size < 2) drag = null; return; }
+  if (drag?.kind === 'pan' && ev.type === 'pointerup' && Math.hypot(ev.clientX - drag.x, ev.clientY - drag.y) < 7) {
+    // un semplice tocco vicino a un'articolazione crea subito il suo angolo
+    const P = poseAt(S.frame);
+    const i = T.snapLandmark(toVideo(ev), P, snapRadius() * 1.6, T.AUTO_IDS);
+    if (i != null) {
+      pushHistory();
+      const sh = T.autoShape(i, P, S.frame);
+      S.shapes.push(sh); S.sel = sh.id;
+      hint('Angolo aggiunto. Per toglierlo tocca la × nella sua scheda.');
+    }
+  }
   if (drag?.kind === 'place' && S.draft) {
     const sh = S.draft.shape;
     sh.pts.push(S.draft.cursor);
@@ -526,13 +551,13 @@ function finishDraft() {
     let ang = Math.atan2(b.y - a.y, b.x - a.x);
     if (ang > Math.PI / 2) ang -= Math.PI; if (ang < -Math.PI / 2) ang += Math.PI;
     S.groundRad = ang; S.groundShape = { ...sh, pts: sh.pts.map((p) => ({ x: p.x, y: p.y })) };
-    hint(`Terreno calibrato: ${B.deg(ang).toFixed(1)}° rispetto all'orizzontale dell'immagine.`);
+    hint('Fatto: ora le misure tengono conto della pendenza.');
     setTool('select');
   } else if (sh.type === 'scale') {
     const px = B.dist(sh.pts[0], sh.pts[1]);
     const v = prompt('Lunghezza reale del segmento in metri:', '1.00');
     const m = parseFloat((v || '').replace(',', '.'));
-    if (m > 0) { S.pxPerM = px / m; hint(`Scala: ${S.pxPerM.toFixed(1)} px/m (valida solo sul piano dell'atleta).`); }
+    if (m > 0) { S.pxPerM = px / m; hint('Fatto: ora le distanze sono in centimetri.'); }
     setTool('select');
   } else {
     pushHistory();
@@ -623,6 +648,7 @@ const KEYMAP = {
 };
 export function activeMetricKeys(mm) {
   if (!mm) return [];
+  if (S.simple) return keyAngles(mm).filter((k) => !S.hidden.includes(k));
   const keys = [];
   const legs = mm.view === 'frontale' ? ['L', 'R'] : legsToShow(S.legs, mm.M.meta?.near);
   for (const [chip, ks] of Object.entries(KEYMAP)) {
@@ -636,6 +662,7 @@ export function activeMetricKeys(mm) {
 }
 
 function refreshValues() {
+  refreshSimple();
   const mm = S.loaded ? metricsAt(S.frame) : null;
   const isFront = mm?.view === 'frontale';
   $('#chipsSag').hidden = isFront; $('#chipsFront').hidden = !isFront; $('#legRow').hidden = isFront;
@@ -651,6 +678,58 @@ function refreshValues() {
   if (mm.M.com && S.show.com) html += `<tr><td colspan="2" class="fine">CoM: modello segmentale de Leva (1996) sui landmark 2D; massimo “media” confidenza. Distanza piede–CoM in % della lunghezza dell'arto${S.pxPerM ? ' e in cm (scala calibrata)' : ''}.</td></tr>`;
   tb.innerHTML = html || '<tr><td class="muted">Attiva almeno un angolo con i chip.</td></tr>';
   refreshShapes();
+}
+
+const SHAPE_WORD = { angle3: 'Angolo disegnato', vertical: 'Rispetto alla verticale', horizontal: 'Rispetto al terreno', lines2: 'Tra due linee', dist: 'Distanza' };
+
+/** schermata semplice: frase guida + schede degli angoli in parole semplici */
+function refreshSimple() {
+  const on = S.loaded;
+  $('#simple').hidden = !on; $('#cta').hidden = !on;
+  document.body.classList.toggle('is-video', on && !S.isImage);
+  if (!on) return;
+  const mm = metricsAt(S.frame);
+  const P = poseAt(S.frame);
+  const box = $('#cards');
+  box.innerHTML = '';
+  let lead;
+  if (!mm) {
+    lead = S.isImage ? 'Non riesco a vedere l\'atleta in questa foto. Prova con un\'altra: di lato e a figura intera.'
+      : 'Qui non vedo l\'atleta. Scorri il video fino a un momento in cui si vede tutto il corpo.';
+  } else {
+    lead = S.isImage ? 'Ecco gli angoli principali. Tocca un\'articolazione per aggiungerne altri.'
+      : 'Scorri fino al momento giusto. Tocca un\'articolazione per aggiungere un angolo.';
+    if (mm.oblique) lead = `Ripresa non proprio di lato: angoli meno precisi. ${lead}`;
+    if (!S.simple) lead = 'Stai scegliendo tu gli angoli, dal menu «Altre funzioni».';
+    const keys = S.simple ? keyAngles(mm) : activeMetricKeys(mm).filter((k) => mm.M[k].unit === '°');
+    for (const k of keys) {
+      const m = mm.M[k];
+      const off = S.hidden.includes(k);
+      const b = document.createElement('button');
+      b.className = `card ${m.conf}${off ? ' off' : ''}`;
+      b.title = off ? 'Tocca per mostrarlo di nuovo' : 'Tocca per nasconderlo';
+      const val = m.conf === 'bassa' && !S.showLow ? '?' : `${Math.abs(m.value).toFixed(0)}°`;
+      b.innerHTML = `<b>${val}</b><span>${plainName(k, mm.M).full}</span><small>${off ? 'nascosto' : `${plainMeaning(k, m)} · ${CONF_WORD[m.conf]}`}</small>`;
+      if (S.simple) b.onclick = () => { S.hidden = off ? S.hidden.filter((x) => x !== k) : [...S.hidden, k]; render(); refreshSimple(); };
+      box.appendChild(b);
+    }
+  }
+  const env = { groundRad: S.groundRad, pxPerM: S.pxPerM };
+  for (const sh of S.shapes) {
+    if (!T.visible(sh, S.frame)) continue;
+    const mres = T.measure(sh, T.resolve(sh, P), env);
+    const d = document.createElement('div');
+    d.className = 'card mine';
+    const jn = sh.type === 'angle3' && sh.pts[1]?.lm != null ? B.LM_NAMES[sh.pts[1].lm] : null;
+    d.innerHTML = `<b>${mres ? T.fmtMeasure(mres).replace(/\.\d°/, '°') : '—'}</b><span>${jn ? `Angolo: ${jn.toLowerCase().replace(/ sx$/, ', lato sinistro').replace(/ dx$/, ', lato destro')}` : SHAPE_WORD[sh.type] || 'Disegno'}</span><small>aggiunto da te</small>`;
+    const x = document.createElement('button');
+    x.className = 'x'; x.textContent = '×'; x.setAttribute('aria-label', 'Togli questo angolo');
+    x.onclick = () => { pushHistory(); S.shapes = S.shapes.filter((q) => q !== sh); refreshAll(); render(); };
+    d.appendChild(x);
+    box.appendChild(d);
+  }
+  $('#lead').textContent = lead;
+  $('#btnReelTop').disabled = !mm || S.busy;
 }
 
 function refreshShapes() {
@@ -899,34 +978,87 @@ $('#btnVideo').onclick = async () => {
 // ---------------- reel animato ----------------
 async function makeReel() {
   if (S.busy || !S.loaded) return;
-  if (!poseAt(S.frame)) { hint('Nessun atleta rilevato nel fotogramma corrente: scegli un altro fotogramma.'); return; }
-  S.busy = true; S.cancel = false; pause();
+  pause();
+  const f = S.frame;
+  if (!poseAt(f)) { hint('Qui non vedo l\'atleta: scegli un altro momento.'); return; }
   $('#progress').hidden = false;
-  $$('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === 'export'));
-  $$('.tab').forEach((p) => p.classList.toggle('on', p.dataset.tab === 'export'));
+  // video: analizza da solo il mezzo secondo prima, per mostrare il movimento al rallentatore
+  if (!S.isImage && f > 0) {
+    const from = Math.max(0, f - Math.round(S.fps * 0.6));
+    let need = !S.analyzed;
+    for (let i = from; i <= f; i++) if (S.raw[i] === undefined) need = true;
+    if (need) { await analyze(from, f, true); if (S.cancel) { hint('Annullato.'); return; } await gotoFrame(f, false); }
+  }
+  if (!poseAt(f)) { $('#progress').hidden = true; hint('Qui non vedo bene l\'atleta: scegli un altro momento.'); return; }
+  S.busy = true; S.cancel = false;
+  $('#progress').hidden = false;
+  $('#btnReelTop').disabled = true;
   try {
     const { blob, ext, duration } = await recordReel({
-      title: $('#reelTitle').value, preroll: $('#reelPre').value === '1',
+      title: $('#reelTitle').value, preroll: true,
       seek: seekFrame, cancelled: () => S.cancel,
-      onProgress: (p, msg) => { $('#progressBar').style.width = `${p * 100}%`; $('#progressText').textContent = msg; },
+      onProgress: (p) => { $('#progressBar').style.width = `${p * 100}%`; $('#progressText').textContent = `Creo il video… ${Math.round(p * 100)}%`; },
+      onFrame: (cv) => { // anteprima dal vivo mentre il video viene creato
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.fillStyle = '#03060a'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        const k = Math.min(canvas.width / cv.width, canvas.height / cv.height);
+        ctx.drawImage(cv, (canvas.width - cv.width * k) / 2, (canvas.height - cv.height * k) / 2, cv.width * k, cv.height * k);
+      },
     });
-    if (S.cancel) { hint('Reel annullato.'); return; }
+    if (S.cancel) { hint('Annullato.'); return; }
     const name = `GASA_${S.name}_reel.${ext}`;
     const url = URL.createObjectURL(blob);
-    const out = $('#reelOut');
     const file = new File([blob], name, { type: blob.type });
     const canShare = !!(navigator.canShare && navigator.canShare({ files: [file] }));
-    out.innerHTML = `<video src="${url}" controls playsinline></video><div class="row"><a class="btn primary" href="${url}" download="${name}">Scarica ${ext.toUpperCase()}</a>${canShare ? '<button class="btn" id="btnShareReel">Condividi / Salva in Foto</button>' : ''}</div><p class="fine">${duration.toFixed(1)} s · 1080×1920${ext === 'webm' ? ' · WebM: per Instagram converti in MP4' : ' · MP4 H.264'}</p>`;
-    if (canShare) $('#btnShareReel').onclick = () => navigator.share({ files: [file], title: 'GASA Biomechanics' }).catch(() => {});
-    hint('Reel pronto: guardalo nel pannello Export.');
-  } catch (e) { console.error(e); hint('Reel non riuscito: ' + e.message); }
+    $('#reelOut').innerHTML = `<video src="${url}" controls playsinline autoplay muted loop></video>`;
+    const share = $('#btnShareReel'), dl = $('#btnDownloadReel');
+    share.hidden = !canShare; dl.hidden = false;
+    dl.href = url; dl.download = name;
+    dl.className = canShare ? 'btn' : 'btn primary big';
+    dl.textContent = canShare ? 'Scarica il file' : 'Scarica il video';
+    share.onclick = () => navigator.share({ files: [file], title: 'GASA Biomechanics' }).catch(() => {});
+    $('#reelInfo').textContent = `Dura ${Math.round(duration)} secondi, in formato verticale per Instagram.${ext === 'webm' ? ' Questo browser salva in formato WebM: per Instagram apri l\'app con Safari o Chrome aggiornato.' : ''}`;
+    setStep(3);
+    $('#reelDlg').showModal();
+  } catch (e) { console.error(e); hint('Non sono riuscito a creare il video: ' + e.message); }
   finally {
     $('#progress').hidden = true; S.busy = false;
-    gotoFrame(S.frame, false);
+    await gotoFrame(S.frame, false);
+    refreshSimple();
   }
 }
-$('#btnReel').onclick = makeReel;
 $('#btnReelTop').onclick = makeReel;
+$('#btnReelBack').onclick = () => $('#reelDlg').close();
+$('#reelDlg').addEventListener('close', () => { $('#reelOut').querySelector('video')?.pause(); if (S.loaded) setStep(2); });
+
+// ---------------- passi e menu ----------------
+function setStep(n) {
+  document.body.dataset.step = n;
+  $$('#steps li').forEach((li) => { const k = +li.dataset.s; li.classList.toggle('on', k === n); li.classList.toggle('done', k < n); });
+}
+function toggleMore(on) {
+  document.body.classList.toggle('more', on);
+  $('#scrim').hidden = !on;
+  if (on) { buildChartChips(); drawChart(); }
+}
+$('#btnMore').onclick = () => toggleMore(!document.body.classList.contains('more'));
+$('#btnMoreClose').onclick = () => toggleMore(false);
+$('#scrim').onclick = () => toggleMore(false);
+$('#btnDraw').onclick = () => {
+  const on = $('#drawBar').hidden;
+  $('#drawBar').hidden = !on;
+  $('#btnDraw').textContent = on ? 'Fine disegno' : 'Disegna';
+  $('#btnDraw').classList.toggle('on', on);
+  setTool(on ? 'angle3' : 'select');
+  resize();
+};
+$('#modeSeg').addEventListener('click', (e) => {
+  const m = e.target.dataset.m; if (!m) return;
+  S.simple = m === 'simple';
+  $$('#modeSeg button').forEach((b) => b.classList.toggle('on', b.dataset.m === m));
+  document.body.classList.toggle('manual', !S.simple);
+  render(); refreshAll();
+});
 
 // ---------------- salvataggio automatico ----------------
 const projKey = () => `gasa:${S.name}:${S.W}x${S.H}`;
@@ -935,7 +1067,7 @@ function autosave() {
   try {
     localStorage.setItem(projKey(), JSON.stringify({
       v: 1, shapes: S.shapes, events: S.events, groundRad: S.groundRad, groundShape: S.groundShape, pxPerM: S.pxPerM,
-      rangeIn: S.rangeIn, rangeOut: S.rangeOut, show: S.show, legs: S.legs, view: S.view, A: S.A, B: S.B,
+      rangeIn: S.rangeIn, rangeOut: S.rangeOut, show: S.show, legs: S.legs, view: S.view, A: S.A, B: S.B, hidden: S.hidden,
     }));
   } catch (e) { /* storage non disponibile */ }
 }
@@ -946,12 +1078,13 @@ function restoreProject() {
     Object.assign(S, { shapes: d.shapes || [], events: d.events || [], groundRad: d.groundRad || 0, groundShape: d.groundShape || null,
       pxPerM: d.pxPerM || null, A: d.A ?? null, B: d.B ?? null, legs: d.legs || S.legs, view: d.view || S.view });
     if (d.show) Object.assign(S.show, d.show);
+    S.hidden = d.hidden || [];
     if (!S.isImage && d.rangeOut != null && d.rangeOut < S.nFrames) { S.rangeIn = d.rangeIn; S.rangeOut = d.rangeOut; }
     T.bumpIds(S.shapes);
     buildChips();
     $$('#viewSeg button').forEach((b) => b.classList.toggle('on', b.dataset.v === S.view));
     $$('#legSeg button').forEach((b) => b.classList.toggle('on', b.dataset.l === S.legs));
-    hint('Ripreso il lavoro salvato su questo file (angoli, eventi, calibrazioni).');
+
     return true;
   } catch (e) { return false; }
 }
@@ -959,7 +1092,12 @@ setInterval(() => { if (S.loaded && !S.busy) autosave(); }, 3000);
 window.addEventListener('pagehide', autosave);
 
 // ---------------- generale ----------------
-export function hint(msg) { $('#hudHint').textContent = msg; }
+let hintTimer = null;
+export function hint(msg) {
+  $('#hudHint').textContent = msg;
+  clearTimeout(hintTimer);
+  if (msg) hintTimer = setTimeout(() => { $('#hudHint').textContent = ''; }, 5000);
+}
 function refreshAll() {
   refreshValues(); refreshEvents(); buildChartChips(); drawChart(); refreshMarkers(); updateTransport();
   $('#calibInfo').textContent = `Terreno: ${S.groundShape ? `${B.deg(S.groundRad).toFixed(1)}° (calibrato)` : 'orizzontale immagine'} · Scala: ${S.pxPerM ? `${S.pxPerM.toFixed(1)} px/m` : 'non calibrata'} · Direzione: ${(S.dirSetting || S.dir) > 0 ? '→' : '←'}`;
@@ -979,11 +1117,12 @@ window.addEventListener('keydown', (e) => {
   else if (e.key === ' ') { e.preventDefault(); S.playing ? pause() : play(); }
   else if (e.key === 'Delete' || e.key === 'Backspace') delSel();
   else if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); undo(); }
-  else if (e.key === 'Escape') { S.draft = null; setTool('select'); }
+  else if (e.key === 'Escape') { S.draft = null; setTool('select'); toggleMore(false); }
 });
 
 buildTools();
 buildChips();
+setStep(1);
 refreshAll();
 // pre-carica il modello in background
 getLandmarker('IMAGE', S.model).catch(() => {});

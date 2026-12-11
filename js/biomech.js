@@ -302,7 +302,8 @@ export function frontalMetrics(P, opts = {}) {
     const other = SIDE[k === 'L' ? 'R' : 'L'];
     const legL = legLength(P, s) || 1;
     const swing = P[other.an].y - P[s.an].y > 0.08 * legL;
-    out[`fppa${k}`] = M((valgus ? 1 : -1) * (180 - inc), swing ? CONF.LOW : confFromVis([P[s.hip], P[s.kn], P[s.an]]), '°',
+    const implausible = 180 - inc > 30; // oltre 30° è quasi certamente ginocchio piegato visto di tre quarti
+    out[`fppa${k}`] = M((valgus ? 1 : -1) * (180 - inc), swing || implausible ? CONF.LOW : confFromVis([P[s.hip], P[s.kn], P[s.an]]), '°',
       { label: `FPPA ginocchio ${s.label}`, hint: swing ? 'arto in volo: non interpretabile' : '+ valgo / − varo (proiezione 2D, in appoggio)' });
     const side = Math.sign(P[s.hip].x - hipM.x) || 1;
     const lateral = ((P[s.an].x - hipM.x) * side) / hipW * 100;
