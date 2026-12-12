@@ -1,0 +1,66 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; font-family: "Inter", sans-serif; }
+    /* il campo della scena prima, nello stesso punto: continua e sale in alto */
+    #s3-box {
+      position: absolute; left: 144px; top: 560px; width: 720px; height: 190px;
+      border-radius: 36px; background: #1C1C24; border: 3px solid #34343F; overflow: hidden;
+    }
+    #s3-testo {
+      position: absolute; left: 48px; right: 40px; top: 50%; margin-top: -58px;
+      font-family: "JetBrains Mono", monospace; font-size: 46px; line-height: 1.25; color: #F5F1E8;
+    }
+    #s3-testo .cmd { color: #FFD84D; font-weight: 700; }
+    .s3-card {
+      position: absolute; left: 144px; width: 720px; height: 150px; border-radius: 32px;
+      background: #1C1C24; border: 3px solid #34343F; display: flex; align-items: center; gap: 32px; padding: 0 40px;
+    }
+    #s3-c1 { top: 500px; }
+    #s3-c2 { top: 680px; }
+    .s3-icona { width: 88px; height: 88px; flex: none; }
+    .s3-nome { font-family: "Montserrat", sans-serif; font-weight: 800; font-size: 56px; color: #F5F1E8; flex: 1; }
+    .s3-spunta { width: 76px; height: 76px; border-radius: 50%; background: #3DDC84; flex: none;
+      display: flex; align-items: center; justify-content: center; }
+    #s3-ok {
+      position: absolute; left: 334px; top: 850px; width: 340px; height: 130px; border-radius: 65px;
+      background: #FFD84D; color: #0E0E12; display: flex; align-items: center; justify-content: center;
+      font-family: "Archivo Black", sans-serif; font-size: 70px; letter-spacing: 0.02em;
+      box-shadow: 0 20px 60px rgba(255, 216, 77, 0.25);
+    }
+  </style>
+  <div id="root" data-composition-id="s3" data-width="1080" data-height="1920">
+    <div id="s3-box"><div id="s3-testo"><span class="cmd">/reel </span>come faccio un reel gratis?</div></div>
+    <div class="s3-card" id="s3-c1">
+      <svg class="s3-icona" viewBox="0 0 100 100"><rect x="18" y="8" width="64" height="84" rx="10" fill="#F5F1E8"/>
+        <rect x="30" y="26" width="40" height="7" rx="3.5" fill="#0E0E12"/><rect x="30" y="42" width="40" height="7" rx="3.5" fill="#0E0E12"/>
+        <rect x="30" y="58" width="28" height="7" rx="3.5" fill="#0E0E12"/></svg>
+      <div class="s3-nome">Copione</div>
+      <div class="s3-spunta" id="s3-v1"><svg width="42" height="42" viewBox="0 0 46 46"><path d="M10 24 L20 33 L37 13" stroke="#0E0E12" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    </div>
+    <div class="s3-card" id="s3-c2">
+      <svg class="s3-icona" viewBox="0 0 100 100"><rect x="6" y="14" width="40" height="32" rx="7" fill="#F5F1E8"/><rect x="54" y="14" width="40" height="32" rx="7" fill="#F5F1E8"/>
+        <rect x="6" y="54" width="40" height="32" rx="7" fill="#F5F1E8"/><rect x="54" y="54" width="40" height="32" rx="7" fill="#FFD84D"/></svg>
+      <div class="s3-nome">Scene</div>
+      <div class="s3-spunta" id="s3-v2"><svg width="42" height="42" viewBox="0 0 46 46"><path d="M10 24 L20 33 L37 13" stroke="#0E0E12" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    </div>
+    <div id="s3-ok">OK</div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    // la richiesta resta leggibile: sale in alto e si fa più piccola (un solo movimento, in-out)
+    tl.fromTo("#s3-box", { y: 0, scale: 1, transformOrigin: "50% 0%" },
+      { y: -250, scale: 0.8, transformOrigin: "50% 0%", duration: 0.55, ease: "power2.inOut" }, 0.0);
+    // "il copione": la prima scheda parte quando la richiesta è a metà strada
+    tl.fromTo("#s3-c1", { opacity: 0, y: 60, filter: "blur(8px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.55, ease: "expo.out" }, 0.3);
+    // "disegna le scene": la seconda scheda
+    tl.fromTo("#s3-c2", { opacity: 0, y: 60, filter: "blur(8px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.55, ease: "expo.out" }, 1.45);
+    // "Tu dai solo": arriva il bottone, fermo finché non lo premi
+    tl.fromTo("#s3-ok", { opacity: 0, scale: 0.7 }, { opacity: 1, scale: 1, duration: 0.45, ease: "back.out(1.5)" }, 2.45);
+    // "l'ok": pressione e le due spunte, una dopo l'altra
+    tl.to("#s3-ok", { scale: 0.9, duration: 0.08, ease: "power2.in" }, 3.1);
+    tl.to("#s3-ok", { scale: 1, duration: 0.3, ease: "back.out(2)" }, 3.18);
+    tl.fromTo("#s3-v1", { opacity: 0, scale: 0.3 }, { opacity: 1, scale: 1, duration: 0.3, ease: "back.out(2)" }, 3.2);
+    tl.fromTo("#s3-v2", { opacity: 0, scale: 0.3 }, { opacity: 1, scale: 1, duration: 0.3, ease: "back.out(2)" }, 3.28);
+    window.__timelines["s3"] = tl;
+  </script>
+</template>

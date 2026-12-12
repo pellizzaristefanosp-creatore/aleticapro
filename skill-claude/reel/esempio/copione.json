@@ -1,0 +1,15 @@
+{
+  "titolo": "Reel animati gratis con Claude",
+  "domanda": "Come faccio un reel animato senza spendere?",
+  "voce": "if_sara",
+  "velocita": 1.05,
+  "pausa": 0.3,
+  "accento": "#FFD84D",
+  "pronuncia": {"Claude": "Clod", "reel": "ril", "/reel": "slesh ril", "ok": "okei"},
+  "scene": [
+    {"id": "s1", "testo": "Un reel animato deve costare caro?"},
+    {"id": "s2", "testo": "No. Scrivi /reel e la tua domanda."},
+    {"id": "s3", "testo": "Claude scrive il copione e disegna le scene. Tu dai solo l'ok."},
+    {"id": "s4", "testo": "Poi voce, animazioni e sottotitoli. Tutto gratis."}
+  ]
+}

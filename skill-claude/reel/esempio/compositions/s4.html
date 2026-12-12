@@ -1,0 +1,37 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; font-family: "Inter", sans-serif; }
+    #s4-pila { position: absolute; left: 204px; top: 310px; width: 600px; height: 382px; }
+    .s4-chip {
+      position: absolute; left: 0; width: 600px; height: 110px; border-radius: 55px;
+      background: #1C1C24; border: 3px solid #34343F; display: flex; align-items: center; gap: 28px; padding: 0 40px;
+      font-family: "Montserrat", sans-serif; font-weight: 800; font-size: 50px; color: #F5F1E8;
+    }
+    #s4-k1 { top: 0; } #s4-k2 { top: 136px; } #s4-k3 { top: 272px; }
+    .s4-pallino { width: 26px; height: 26px; border-radius: 50%; background: #FFD84D; flex: none; }
+    #s4-zero {
+      position: absolute; left: 120px; width: 768px; top: 735px; text-align: center;
+      font-family: "Archivo Black", sans-serif; font-size: 230px; line-height: 1; letter-spacing: -0.04em; color: #FFD84D;
+    }
+  </style>
+  <div id="root" data-composition-id="s4" data-width="1080" data-height="1920">
+    <div id="s4-pila">
+      <div class="s4-chip" id="s4-k1"><div class="s4-pallino"></div>Voce</div>
+      <div class="s4-chip" id="s4-k2"><div class="s4-pallino"></div>Animazioni</div>
+      <div class="s4-chip" id="s4-k3"><div class="s4-pallino"></div>Sottotitoli</div>
+    </div>
+    <div id="s4-zero">0 €</div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    // tre pezzi, ognuno sulla parola che lo dice
+    tl.fromTo("#s4-k1", { opacity: 0, x: -50, filter: "blur(6px)" }, { opacity: 1, x: 0, filter: "blur(0px)", duration: 0.45, ease: "expo.out" }, 0.1);
+    tl.fromTo("#s4-k2", { opacity: 0, x: -50, filter: "blur(6px)" }, { opacity: 1, x: 0, filter: "blur(0px)", duration: 0.45, ease: "expo.out" }, 0.38);
+    tl.fromTo("#s4-k3", { opacity: 0, x: -50, filter: "blur(6px)" }, { opacity: 1, x: 0, filter: "blur(0px)", duration: 0.45, ease: "expo.out" }, 1.12);
+    // "Tutto": la pila sale e si fa piccola, un solo movimento, per lasciare il posto al prezzo
+    tl.to("#s4-pila", { y: -40, scale: 0.86, duration: 0.5, ease: "power2.inOut" }, 1.95);
+    // "gratis.": il colpo finale, poi fermo fino alla fine
+    tl.fromTo("#s4-zero", { opacity: 0, scale: 1.5, filter: "blur(14px)" }, { opacity: 1, scale: 1, filter: "blur(0px)", duration: 0.45, ease: "expo.out" }, 2.55);
+    window.__timelines["s4"] = tl;
+  </script>
+</template>

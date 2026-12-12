@@ -1,0 +1,42 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; font-family: "Inter", sans-serif; }
+    #s1-etichetta {
+      position: absolute; left: 150px; width: 570px; top: 360px; text-align: center;
+      font-family: "Montserrat", sans-serif; font-weight: 800; font-size: 54px; letter-spacing: 0.02em;
+      color: #F5F1E8;
+    }
+    #s1-etichetta span { display: inline-block; color: #5A5A66; }
+    #s1-cartellino {
+      position: absolute; left: 150px; top: 470px; width: 570px; height: 330px;
+      border-radius: 44px; background: #F5F1E8; color: #0E0E12;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 30px 80px rgba(0,0,0,0.5);
+    }
+    #s1-buco { position: absolute; left: 44px; top: 50%; width: 46px; height: 46px; margin-top: -23px;
+      border-radius: 50%; background: #0E0E12; }
+    #s1-prezzo { font-family: "Archivo Black", sans-serif; font-size: 180px; line-height: 1; letter-spacing: -0.04em; margin-left: 40px; }
+    #s1-domanda {
+      position: absolute; left: 700px; top: 560px; width: 180px; text-align: center;
+      font-family: "Archivo Black", sans-serif; font-size: 240px; line-height: 1; color: #FFD84D; z-index: 2;
+    }
+  </style>
+  <div id="root" data-composition-id="s1" data-width="1080" data-height="1920">
+    <div id="s1-etichetta"><span id="s1-e1">UN</span> <span id="s1-e2">REEL</span> <span id="s1-e3">ANIMATO</span></div>
+    <div id="s1-cartellino"><div id="s1-buco"></div><div id="s1-prezzo">€ 500</div></div>
+    <div id="s1-domanda" data-layout-allow-overlap data-layout-allow-occlusion>?</div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    // fotogramma 0: il cartellino c'è già (è la copertina); si assesta appena
+    tl.fromTo("#s1-cartellino", { scale: 1.06, rotation: -4 }, { scale: 1, rotation: -2, duration: 0.7, ease: "expo.out" }, 0);
+    // l'etichetta passa da grigio a chiaro parola per parola, sulla voce
+    tl.fromTo("#s1-e1", { color: "#5A5A66" }, { color: "#F5F1E8", duration: 0.12, ease: "power2.out" }, 0.15);
+    tl.fromTo("#s1-e2", { color: "#5A5A66" }, { color: "#F5F1E8", duration: 0.12, ease: "power2.out" }, 0.22);
+    tl.fromTo("#s1-e3", { color: "#5A5A66" }, { color: "#F5F1E8", duration: 0.12, ease: "power2.out" }, 0.45);
+    // su "caro?" arriva il punto di domanda, con una molla corta
+    tl.fromTo("#s1-domanda", { opacity: 0, scale: 0.4, rotation: 18 },
+      { opacity: 1, scale: 1, rotation: 8, duration: 0.5, ease: "back.out(1.6)" }, 1.75);
+    window.__timelines["s1"] = tl;
+  </script>
+</template>

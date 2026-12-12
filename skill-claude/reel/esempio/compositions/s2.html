@@ -1,0 +1,59 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; font-family: "Inter", sans-serif; }
+    #s2-cartellino {
+      position: absolute; left: 150px; top: 470px; width: 570px; height: 330px;
+      border-radius: 44px; background: #F5F1E8; color: #0E0E12;
+      display: flex; align-items: center; justify-content: center;
+    }
+    #s2-buco { position: absolute; left: 44px; top: 50%; width: 46px; height: 46px; margin-top: -23px; border-radius: 50%; background: #0E0E12; }
+    #s2-prezzo { font-family: "Archivo Black", sans-serif; font-size: 180px; line-height: 1; letter-spacing: -0.04em; margin-left: 40px; }
+    #s2-riga { position: absolute; left: 70px; right: 40px; top: 50%; height: 26px; margin-top: -13px;
+      background: #FF4D4D; border-radius: 13px; transform-origin: 0% 50%; }
+    #s2-box {
+      position: absolute; left: 144px; top: 560px; width: 720px; height: 190px;
+      border-radius: 36px; background: #1C1C24; border: 3px solid #34343F;
+      overflow: hidden;
+    }
+    #s2-testo {
+      position: absolute; left: 48px; right: 40px; top: 50%;
+      font-family: "JetBrains Mono", monospace; font-size: 46px; line-height: 1.25; color: #F5F1E8;
+      margin-top: -58px; white-space: normal;
+    }
+    #s2-testo .cmd { color: #FFD84D; font-weight: 700; }
+    #s2-sopra {
+      position: absolute; left: 120px; width: 768px; top: 470px; text-align: center;
+      font-family: "Montserrat", sans-serif; font-weight: 800; font-size: 40px; letter-spacing: 0.08em; color: #8C8C99;
+    }
+    #s2-domanda { position: absolute; left: 700px; top: 560px; width: 180px; text-align: center; z-index: 2;
+      font-family: "Archivo Black", sans-serif; font-size: 240px; line-height: 1; color: #FFD84D; }
+  </style>
+  <div id="root" data-composition-id="s2" data-width="1080" data-height="1920">
+    <div id="s2-cartellino"><div id="s2-buco"></div><div id="s2-prezzo">€ 500</div><div id="s2-riga"></div></div>
+    <div id="s2-domanda" data-layout-allow-overlap data-layout-allow-occlusion>?</div>
+    <div id="s2-sopra">SCRIVI A CLAUDE</div>
+    <div id="s2-box"><div id="s2-testo"></div></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const CMD = "/reel ", DOM = "come faccio un reel gratis?";
+    // "No.": la riga rossa cancella il prezzo, poi il cartellino cade via (uscita breve, accelera)
+    tl.fromTo("#s2-cartellino", { rotation: -2, y: 0, opacity: 1 }, { rotation: -2, y: 0, opacity: 1, duration: 0.01 }, 0);
+    tl.fromTo("#s2-riga", { scaleX: 0 }, { scaleX: 1, duration: 0.22, ease: "power3.out" }, 0.02);
+    tl.fromTo("#s2-domanda", { rotation: 8, y: 0, opacity: 1 }, { rotation: 30, y: 280, opacity: 0, duration: 0.26, ease: "power3.in" }, 0.06);
+    tl.to("#s2-cartellino", { y: 240, rotation: 12, opacity: 0, duration: 0.3, ease: "power3.in" }, 0.32);
+    // il campo di scrittura nasce da una pillola che si allarga, sfocato che si mette a fuoco
+    tl.fromTo("#s2-box", { scaleX: 0.16, scaleY: 0.6, opacity: 0, filter: "blur(12px)" },
+      { scaleX: 1, scaleY: 1, opacity: 1, filter: "blur(0px)", duration: 0.32, ease: "power3.out" }, 0.5);
+    tl.fromTo("#s2-sopra", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.18, ease: "power2.out" }, 0.72);
+    // battitura: ogni carattere è già al suo posto (niente testo che si sposta), appare al suo tempo
+    const box = document.querySelector("#s2-testo");
+    box.innerHTML = "";
+    [...CMD].forEach((c) => { const x = document.createElement("span"); x.className = "ch cmd"; x.textContent = c; box.appendChild(x); });
+    [...DOM].forEach((c) => { const x = document.createElement("span"); x.className = "ch"; x.textContent = c; box.appendChild(x); });
+    document.querySelectorAll("#s2-testo .ch").forEach((x, i) => {
+      tl.fromTo(x, { opacity: 0 }, { opacity: 1, duration: 0.02, ease: "none" }, 0.78 + i * 0.035);
+    });
+    window.__timelines["s2"] = tl;
+  </script>
+</template>

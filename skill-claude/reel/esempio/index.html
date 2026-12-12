@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1080, height=1920" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { margin: 0; width: 1080px; height: 1920px; overflow: hidden; background: #0E0E12; }
+      #root { position: relative; width: 100%; height: 100%; }
+      #sfondo { position: absolute; inset: 0; background: radial-gradient(900px 700px at 50% 22%, #FFD84D1A, transparent 70%), #0E0E12; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="13.065" data-width="1080" data-height="1920">
+      <div id="sfondo" data-layout-ignore></div>
+      <div id="s1" data-composition-id="s1" data-composition-src="compositions/s1.html" data-start="0.0" data-duration="2.499"
+        data-track-index="1" data-track-kind="graphics" data-width="1080" data-height="1920"></div>
+      <div id="s2" data-composition-id="s2" data-composition-src="compositions/s2.html" data-start="2.499" data-duration="2.301"
+        data-track-index="1" data-track-kind="graphics" data-width="1080" data-height="1920"></div>
+      <div id="s3" data-composition-id="s3" data-composition-src="compositions/s3.html" data-start="4.8" data-duration="3.561"
+        data-track-index="1" data-track-kind="graphics" data-width="1080" data-height="1920"></div>
+      <div id="s4" data-composition-id="s4" data-composition-src="compositions/s4.html" data-start="8.361" data-duration="4.704"
+        data-track-index="1" data-track-kind="graphics" data-width="1080" data-height="1920"></div>
+      <div id="sottotitoli" data-composition-id="sottotitoli" data-composition-src="compositions/sottotitoli.html"
+        data-start="0" data-duration="13.065" data-track-index="2" data-track-kind="captions"
+        data-width="1080" data-height="1920" style="z-index: 10"></div>
+
+      <audio id="voce" class="clip" src="assets/voce.wav" data-start="0" data-track-index="3" data-volume="1"></audio>
+    </div>
+    <script>
+      window.__timelines["main"] = gsap.timeline({ paused: true });
+    </script>
+  </body>
+</html>
